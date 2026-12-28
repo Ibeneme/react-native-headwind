@@ -23,6 +23,7 @@
     "./metro": "./src/metro.js",
     "./runtime": "./src/runtime.js",
     "./smart": "./src/smart.js",
+    "./auto": "./src/auto.js",
     "./safe": "./src/safe.js",
     "./animated": "./src/animated.js",
     "./motion": {

@@ -12,4 +12,6 @@ declare module 'react' {
 }
 /** Switch to a `.theme-*` block from global.css. `null` goes back to the normal colors. */
 export function setTheme(name: string | null): void;
+/** Change your own @theme colors while the app runs: setVars({ "--color-brand": "#0f766e" }). `null` goes back. */
+export function setVars(values: Record<`--color-${string}`, string> | null): void;
 export function useTheme(): string | null;

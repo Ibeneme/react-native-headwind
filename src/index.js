@@ -1,1 +1,1 @@
-export { setTheme, useTheme } from './runtime';
+export { setTheme, setVars, useTheme } from './runtime';

@@ -130,7 +130,7 @@ function toOrigin(value) {
 const FILTER_VAR = /^--tw-(blur|brightness|contrast|grayscale|hue-rotate|invert|saturate|sepia)$/;
 const NUMERIC_VAR = /^--tw-(ordinal|slashed-zero|numeric-figure|numeric-spacing|numeric-fraction)$/;
 const GRADIENT_VAR = /^--tw-gradient-(from|via|to)(-position)?$/;
-const HANDLED = /^(filter|font-variant-numeric|white-space|-webkit-box-orient)$/; // read from variables, or not needed
+const HANDLED = /^(content|filter|font-variant-numeric|white-space|-webkit-box-orient)$/; // read from variables, or not needed
 
 // Parts that several classes build together, kept as __ keys until resolve.js joins them.
 // Returns true when the declaration was used here.
@@ -148,6 +148,16 @@ function convertPart(prop, value, style) {
   } else if (prop === '--tw-shadow-color') {
     if (color(value)) style.__shadowColor = color(value);
   } else if (prop === 'background-image' && /^(linear|radial)-gradient|^none$/.test(value)) style.__gradient = value.split('-')[0];
+  else if (prop === '--tw-content') style.__content = value.replace(/^(['"])(.*)\1$/, '$2');
+  else if (prop === 'grid-template-columns') {
+    const columns = value.match(/^repeat\((\d+), minmax\(0, 1fr\)\)$/);
+    if (!columns) return false;
+    style.__columns = Number(columns[1]);
+  } else if (prop === 'grid-column') {
+    const span = value.match(/^span (\d+)/);
+    if (!span && value !== '1 / -1') return false;
+    style.__span = span ? Number(span[1]) : 999; // the whole row
+  } else if (prop === 'display' && value === 'grid') style.__grid = true;
   else if (prop === 'text-overflow') style.__lines = value === 'ellipsis' ? 1 : 0;
   else if (prop === '-webkit-line-clamp') style.__lines = Number(value) || 0;
   else return HANDLED.test(prop) || value === '-webkit-box';

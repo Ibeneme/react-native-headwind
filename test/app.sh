@@ -1,10 +1,10 @@
 #!/bin/sh
 # Builds a fresh Expo app with this copy of Headwind for iOS, Android and web.
-# Usage: npm run test:app [folder]   (the folder is kept, so you can start the app from it)
+# Usage: [SDK=56] npm run test:app [folder]   (the folder is kept, so you can start the app from it)
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 app=${1:-$(mktemp -d)/app}
-npx --yes create-expo-app@latest "$app" --template blank --no-install
+npx --yes create-expo-app@latest "$app" --template "blank${SDK:+@sdk-$SDK}" --no-install
 pack=$(cd "$root" && npm pack --silent --pack-destination "$(dirname "$app")")
 cd "$app"
 npm install --no-audit --no-fund "../$pack"
@@ -16,7 +16,6 @@ cat >> global.css <<'CSS'
   @keyframes wobble { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } } }
 .theme-ocean { --color-brand: #0284c7; }
 CSS
-sed -i.bak "s|'react-native-headwind/babel'|['react-native-headwind/babel', { themes: true }]|" babel.config.js
 cat > App.js <<'JS'
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -26,8 +25,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import More from './MoreDemo';
 import Animations from './AnimationsDemo';
 import Feed from './FeedDemo';
+import Selectors from './SelectorsDemo';
 
-const screens = [More, Animations, Feed];
+const screens = [Selectors, More, Animations, Feed];
 export default function App() {
   const [n, setN] = useState(0);
   const Screen = screens[n];

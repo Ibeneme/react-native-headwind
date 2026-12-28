@@ -63,9 +63,73 @@ test('new prefixes', async () => {
     ['landscape:p-4', { width: 800, height: 400 }, {}], ['portrait:p-4', {}, { width: 800, height: 400 }],
     ['max-md:p-4', { width: 700 }, { width: 768 }], ['web:p-4', { os: 'web' }, {}], ['native:p-4', {}, { os: 'web' }],
     ['focus:p-4', { focused: true }, {}], ['disabled:p-4', { disabled: true }, {}], ['enabled:p-4', {}, { disabled: true }],
-    ['group-active:p-4', { group: { pressed: true } }, {}], ['group-focus:p-4', { group: { focused: true } }, {}],
-    ['group-disabled:p-4', { group: { disabled: true } }, { group: {} }],
+    ['group-active:p-4', { groups: { '': { pressed: true } } }, {}], ['group-focus:p-4', { groups: { '': { focused: true } } }, {}],
+    ['group-disabled:p-4', { groups: { '': { disabled: true } } }, { groups: {} }],
   ]) assert.deepStrictEqual([await has(c, on), await has(c, off)], [true, false], c);
+});
+
+test('position, named groups, peers, hover and containers', async () => {
+  const has = async (c, env) => 'padding' in await get(c, { smart: true, ...env });
+  const at = (index, count = 3) => ({ place: { index, count } });
+  for (const [c, on, off] of [
+    ['hover:p-4', { hovered: true }, {}], ['first:p-4', at(0), at(1)], ['last:p-4', at(2), at(1)], ['only:p-4', at(0, 1), at(0)],
+    ['odd:p-4', at(0), at(1)], ['even:p-4', at(1), at(2)],
+    ['group-active/card:p-4', { groups: { card: { pressed: true }, '': {} } }, { groups: { '': { pressed: true } } }],
+    ['peer-focus:p-4', { peers: { '': { focused: true } } }, {}], ['peer-focus/email:p-4', { peers: { email: { focused: true } } }, { peers: { '': { focused: true } } }],
+    ['@md:p-4', { boxes: { '': 448 } }, { boxes: { '': 447 } }], ['@max-md:p-4', { boxes: { '': 447 } }, { boxes: { '': 448 } }],
+    ['@[300px]:p-4', { boxes: { '': 300 } }, { boxes: { '': 299 } }], ['@sm/side:p-4', { boxes: { side: 400 } }, { boxes: { '': 400 } }],
+  ]) assert.deepStrictEqual([await has(c, on), await has(c, off)], [true, false], c);
+
+  // One resolver must not mix up cached results.
+  const { styles } = await build('first:p-4 group-active:p-4 @md:p-4');
+  const find = createResolver(styles);
+  const padding = (c, env) => find({ ...phone, smart: true, ...env })(c).padding;
+  assert.deepStrictEqual([padding('first:p-4', at(0)), padding('first:p-4', at(1)), padding('first:p-4', at(0))], [16, undefined, 16]);
+  assert.deepStrictEqual([padding('@md:p-4', { boxes: { '': 500 } }), padding('@md:p-4', { boxes: { '': 100 } })], [16, undefined]);
+  assert.deepStrictEqual([padding('group-active:p-4', { groups: { '': { pressed: true } } }), padding('group-active:p-4', { groups: { '': {} } })], [16, undefined]);
+});
+
+test('states that set the same thing follow a fixed order', async () => {
+  const all = { smart: true, place: { index: 0, count: 2 }, hovered: true, focused: true, pressed: true, disabled: true, groups: { '': { pressed: true } } };
+  const order = ['p-9', 'group-active:p-8', 'first:p-7', 'odd:p-6', 'hover:p-5', 'focus:p-4', 'active:p-3', 'disabled:p-2', 'sm:p-1'];
+  const { styles } = await build(order.join(' '));
+  const find = createResolver(styles)({ ...phone, width: 700, ...all });
+  for (let i = 1; i <= order.length; i++) {
+    assert.strictEqual(find(order.slice(0, i).reverse().join(' ')).padding, (10 - i) * 4, order[i - 1]);
+  }
+});
+
+test('grid, content and spans become parts', async () => {
+  const { styles } = await build("grid grid-cols-3 col-span-2 col-span-full before:content-['hi_you']");
+  const resolve = createResolver(styles, undefined, (style) => ({ parts: takeParts(style), style }))(phone);
+  const { parts } = resolve('grid grid-cols-3 col-span-2');
+  assert.deepStrictEqual([parts.grid, parts.columns, parts.span], [true, 3, 2]);
+  assert.strictEqual(resolve('col-span-full').parts.span, 999);
+  assert.strictEqual(resolve("content-['hi_you']").parts.content, 'hi you');
+});
+
+test('setVars finds every class that uses a color', async () => {
+  const css = '@theme { --color-brand: #ff0000; --color-other: #00ff00; } .theme-x { --color-other: #000000; }';
+  const run = (extra) => build(`p-4 bg-brand border-brand/50 text-other ${extra}`, css);
+  assert.strictEqual((await run('')).styles.$.vars, undefined);
+  assert.deepStrictEqual((await run('')).live, ['other']); // only what the theme changes
+  const { styles, live } = await run('setVars(');
+  assert.deepStrictEqual(live, ['other', 'brand']);
+  assert.deepStrictEqual(styles.$.vars['--color-brand']['bg-brand'][1], { backgroundColor: '\u00a71\u00a7' });
+  assert.deepStrictEqual(styles.$.vars['--color-brand']['border-brand/50'][1], { borderColor: '\u00a70.5\u00a7' });
+  assert.deepStrictEqual(Object.keys(styles.$.vars['--color-brand']).sort(), ['bg-brand', 'border-brand/50']);
+  const own = { 'bg-brand': [0, { backgroundColor: 'new' }] };
+  const find = createResolver(styles);
+  assert.deepStrictEqual([find({ ...phone, own })('bg-brand').backgroundColor, find(phone)('bg-brand').backgroundColor], ['new', '#ff0000']);
+});
+
+test('scans shared folders and @source', async () => {
+  const root = temp(), shared = temp(), linked = temp();
+  fs.writeFileSync(path.join(shared, 'a.js'), '"m-1"');
+  fs.writeFileSync(path.join(linked, 'b.tsx'), '"m-2"');
+  fs.writeFileSync(path.join(root, 'global.css'), `@source "${linked}/**/*.tsx";`);
+  const { styles } = (await createGenerator(root, [shared]))();
+  assert.ok(styles['m-1'] && styles['m-2']);
 });
 
 test('state classes give props, not styles', async () => {
@@ -112,7 +176,7 @@ test('Babel uses the smart version only where it is needed', () => {
     assert.match(wrap(`<View className="${c}" />`), /_smart\(View/, c);
   }
   for (const c of ['p-1', 'dark:p-1', 'space-y-2', 'bg-linear-to-r', 'web:p-1']) assert.doesNotMatch(wrap(`<View className="${c}" />`), /smart/, c);
-  assert.match(wrap('<View smart className={a} />'), /_smart\(View\)/);
+  assert.match(wrap('<View smart className={a} />'), /_auto\(View\)/);
   assert.match(wrap('<View className="pt-safe" />'), /_smart\(View, _useInsets\)/);
   assert.match(wrap('<View contentContainerClassName="pb-safe" />'), /contentContainerClassName="pb-safe"/);
   assert.match(wrap('<View className="animate-enter truncate" />'), /_animate\(View\)/);
@@ -124,6 +188,40 @@ test('Babel uses the smart version only where it is needed', () => {
   assert.match(wrap('<Ionicons className="size-6" />', "import Ionicons from '@expo/vector-icons/Ionicons';"), /_icon\(Ionicons\)/);
   assert.match(wrap('<Card className="p-1" />', "import { Card } from 'ui';", { components: { ui: ['Card'] } }), /<Card style=/);
   assert.match(wrap('<Card className="p-1" />', "import { Card } from 'ui';"), /<Card className=/);
+});
+
+test('Babel knows which class names it can read', () => {
+  const kind = (value, before = '') => {
+    const out = transform(`import { View } from 'react-native'; ${before} const A = ({ className, on, size }) => <View className={${value}} />;`);
+    return out.match(/_(auto|smart|animate)\(View/)?.[1] ?? 'plain';
+  };
+  for (const [value, before, want] of [
+    ['className', '', 'auto'], ['`p-1 ${className}`', '', 'auto'], ["cn('p-1', className)", '', 'auto'], ['getClass()', '', 'auto'],
+    ["on ? 'p-1' : className", '', 'auto'], ['styles.card', "import styles from './styles';", 'auto'],
+    ["on ? 'p-1' : 'p-2'", '', 'plain'], ['`p-1 p-${size}`', '', 'plain'], ["cn('p-1', on && 'p-2', { 'm-1': on })", '', 'plain'],
+    ['sizes[size]', "const sizes = { a: 'p-1', b: 'p-2' };", 'plain'], ["['p-1', on && 'm-1'].filter(Boolean).join(' ')", '', 'plain'],
+    ["cn('truncate', on && 'p-1')", '', 'smart'], ["cn('animate-enter', className)", '', 'animate'],
+  ]) assert.strictEqual(kind(value, before), want, value);
+});
+
+test('Babel puts a Family around brothers, never around function children', () => {
+  const run = (jsx) => transform(`import { View, Pressable, FlatList } from 'react-native'; const A = ({ list }) => ${jsx};`);
+  const count = (jsx) => run(jsx).match(/<_Family>/g)?.length ?? 0;
+  assert.strictEqual(count('<View>{list.map((x) => <View className="first:p-1" />)}</View>'), 1);
+  assert.strictEqual(count('<View><View className="peer" /><View className="peer-focus:p-1" /></View>'), 1);
+  assert.strictEqual(count('<View><Row className="last:p-1" /></View>'), 1);
+  assert.strictEqual(count('<Pressable>{() => <View className="first:p-1" />}</Pressable>'), 0);
+  assert.strictEqual(count('<FlatList renderItem={() => <View className="first:p-1" />} />'), 0);
+  assert.strictEqual(count('<View><View className="p-1" /></View>'), 0);
+});
+
+test('themes keep unrelated classes on the fast path', () => {
+  process.env.HEADWIND_LIVE = 'brand';
+  try {
+    const run = (c) => transform(`import { View } from 'react-native'; const A = () => <View className="${c}" />;`);
+    assert.match(run('bg-brand/50'), /_tw\(/);
+    assert.match(run('p-4'), /_s\("p-4"\)/);
+  } finally { delete process.env.HEADWIND_LIVE; }
 });
 
 test('editor.css names every JavaScript class', () => {

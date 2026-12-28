@@ -4,8 +4,17 @@ const TRANSFORMS = ['translateX', 'translateY', 'rotate', 'rotateX', 'rotateY', 
 
 // Shared with the Babel plugin. MOTION needs Reanimated; SMART needs state or props from the component.
 const MOTION = /(^|[\s:])(animate-|exit-|transition(?![^\s-])|press(-lift|-zoom)?(?!\S))/;
-const SMART = /(^|[\s:])((disabled|enabled|focus|group-(active|focus|disabled)):|group(?!\S)|truncate|text-ellipsis|line-clamp-|divide-|placeholder-|-?([pm][trblxyse]?|inset(-[xy])?|top|right|bottom|left|start|end)-safe(?!\S))/;
-const STATE = /^(disabled|enabled|focus|group-(active|focus|disabled))$/;
+const SMART = /(^|[\s:])((disabled|enabled|focus|hover|(group|peer)-(active|focus|hover|disabled)(\/[\w-]+)?|first|last|odd|even|only|before|after|\*|@[^\s:]+):|(group|peer)(\/[\w-]+)?(?!\S)|@container|grid(?!\S)|grid-cols-|col-span-|truncate|text-ellipsis|line-clamp-|divide-|placeholder-|-?([pm][trblxyse]?|inset(-[xy])?|top|right|bottom|left|start|end)-safe(?!\S))/;
+const FAMILY = /(^|[\s:])((first|last|odd|even|only|peer-[^\s:]+):|peer(\/[\w-]+)?(?!\S))/;
+const STATE = /^(disabled|enabled|focus|hover|first|last|odd|even|only|@.*|(group|peer)-.*)$/;
+// Container sizes of Tailwind, in pixels.
+const CONTAINERS = { '3xs': 256, '2xs': 288, xs: 320, sm: 384, md: 448, lg: 512, xl: 576, '2xl': 672, '3xl': 768, '4xl': 896, '5xl': 1024, '6xl': 1152, '7xl': 1280 };
+const flags = (s) => (s ? (s.pressed ? 1 : 0) + (s.focused ? 2 : 0) + (s.hovered ? 4 : 0) + (s.disabled ? 8 : 0) : 0);
+const flagsOf = (named) => { let out = ''; for (const name in named) out += `${name}${flags(named[name])},`; return out; };
+// Everything smart elements depend on, as text for the cache.
+const smartKey = ({ hovered, groups, peers, place }) =>
+  `s${hovered ? 1 : 0} ${flagsOf(groups)} ${flagsOf(peers)} ${place ? `${place.index === 0}${place.index === place.count - 1}${place.index % 2}` : ''}`;
+
 const SAFE = /-safe(?!\S)/; // needs react-native-safe-area-context
 const FIXED = new Set(['ios', 'android', 'web', 'native']); // prefixes that never change while the app runs
 const SCREEN = /-(screen|[dsl]v[wh]|\[-?[\d.]+[dsl]?v[wh]\])$/;
@@ -23,6 +32,7 @@ function live(value, env) {
   if (value.vh !== undefined) return (value.vh / 100) * env.height;
   return (env.insets?.[value.safe] ?? 0) * (value.negative ? -1 : 1);
 }
+const ONLY_ANDROID = /contrast|grayscale|hue-rotate|invert|saturate|sepia/;
 const isLive = (value) => value !== null && typeof value === 'object' &&
   (value.vw !== undefined || value.vh !== undefined || value.safe !== undefined);
 
@@ -54,7 +64,7 @@ function joinParts(style, os) {
 
 // Takes the parts that are props or extra views, not styles, and drops every other helper key.
 function takeParts(style) {
-  const parts = { lines: style.__lines, placeholder: style.__placeholder,
+  const parts = { content: style.__content, grid: style.__grid, columns: style.__columns, span: style.__span, lines: style.__lines, placeholder: style.__placeholder,
     divideX: style.__divideX, divideY: style.__divideY, divideColor: style.__divideColor };
   for (const key in style) if (key.startsWith('__')) delete style[key];
   return parts;
@@ -70,7 +80,8 @@ function createResolver(table, extra, finish) {
   const LIVE = {}; // marks a class whose style depends on the exact screen size
   const warn = (text) => { if (typeof __DEV__ !== 'undefined' && __DEV__) console.warn(`[headwind] ${text}`); };
 
-  // Returns how strongly the prefix counts, or 0 when it does not apply.
+  // Returns how strongly the prefix counts, or 0 when it does not apply. Order: group/peer, position, hover, focus,
+  // active, disabled, then screen sizes.
   function prefix(name, env) {
     if (!env.smart && STATE.test(name)) { warn(`"${name}:" needs the "smart" prop on this element`); return 0; }
     if (name in breakpoints) return env.width >= breakpoints[name] && 1 + breakpoints[name] / 10000;
@@ -84,15 +95,32 @@ function createResolver(table, extra, finish) {
       case 'native': return env.os !== 'web' && 1;
       case 'landscape': return env.width > env.height && 1;
       case 'portrait': return env.width <= env.height && 1;
-      case 'active': return env.pressed && 1;
-      case 'focus': return env.focused && 1;
-      case 'disabled': return env.disabled && 1;
-      case 'enabled': return !env.disabled && 1;
-      case 'group-active': return env.group?.pressed && 1;
-      case 'group-focus': return env.group?.focused && 1;
-      case 'group-disabled': return env.group?.disabled && 1;
-      default: warn(`"${name}:" is not a supported prefix`); return 0;
+      case 'active': return env.pressed && 1.006;
+      case 'focus': return env.focused && 1.005;
+      case 'disabled': return env.disabled && 1.008;
+      case 'enabled': return !env.disabled && 1.007;
+      case 'hover': return env.hovered && 1.004;
+      case 'first': return env.place?.index === 0 && 1.002;
+      case 'last': return env.place && env.place.index === env.place.count - 1 && 1.002;
+      case 'only': return env.place?.count === 1 && 1.002;
+      case 'odd': return env.place && env.place.index % 2 === 0 && 1.003; // counted from 1, as in CSS
+      case 'even': return env.place && env.place.index % 2 === 1 && 1.003;
     }
+    const other = name.match(/^(group|peer)-(active|focus|hover|disabled)(?:\/(.+))?$/);
+    if (other) {
+      const from = (other[1] === 'group' ? env.groups : env.peers)?.[other[3] ?? ''];
+      return from?.[{ active: 'pressed', focus: 'focused', hover: 'hovered', disabled: 'disabled' }[other[2]]] && 1.001;
+    }
+    // @md: @max-md: @[400px]: @md/name:
+    const box = name.match(/^@(max-|min-)?(?:\[([\d.]+)(px|rem)\]|(\w+))(?:\/(.+))?$/);
+    if (box) {
+      const size = box[4] ? CONTAINERS[box[4]] : box[2] * (box[3] === 'rem' ? 16 : 1);
+      const width = env.boxes?.[box[5] ?? ''];
+      if (size === undefined || width === undefined) return 0;
+      return box[1] === 'max-' ? width < size && 1 + (1 - size / 10000) / 10 : width >= size && 1 + size / 10000;
+    }
+    warn(`"${name}:" is not a supported prefix`);
+    return 0;
   }
 
   function build(className, env) {
@@ -101,9 +129,9 @@ function createResolver(table, extra, finish) {
       if (!token) continue;
       const parts = token.split(SPLIT);
       const name = parts.pop();
-      if (name === 'group') continue; // smart.js reads it
+      if (/^(group|peer|@container)(\/|$)/.test(name)) continue; // smart.js reads these
       const more = extra?.(name, env);
-      const entry = more ? [1e9, more] : themes[env.theme]?.[name] ?? (name === '$' ? undefined : table[name]);
+      const entry = more ? [1e9, more] : env.own?.[name] ?? themes[env.theme]?.[name] ?? (name === '$' ? undefined : table[name]);
       if (!entry) {
         warn(`no style for "${token}"${MOTION.test(token) ? '. Add the "animated" prop to this element'
           : SMART.test(token) ? '. Add the "smart" prop to this element' : ''}`);
@@ -121,7 +149,7 @@ function createResolver(table, extra, finish) {
     const merged = {};
     for (const m of matches) Object.assign(merged, m[2]);
     const { __lh, __leading, __tracking, ...style } = merged;
-    let exact = false;
+    let exact = !!env.boxes && className.includes('@');
     for (const key in style) if (isLive(style[key])) { exact = true; style[key] = live(style[key], env); }
     const size = style.fontSize ?? 14;
     const line = __leading ?? __lh;
@@ -136,35 +164,36 @@ function createResolver(table, extra, finish) {
       delete style[`__${name}`];
     }
     if (transform.length) style.transform = transform;
+    if (env.os === 'ios' && ONLY_ANDROID.test(style.filter)) warn(`iOS does not show "${style.filter}"`);
     if (finish) return [finish(style, env), exact];
     for (const key in style) if (key.startsWith('__')) delete style[key];
     return [Object.freeze(style), exact];
   }
 
   const exactStyles = new Map();
-  let exactKey;
+  let own;
   // Pick the cache once per render, then each lookup is a single Map.get.
   return function forEnv(env) {
-    const { group } = env;
-    const id = (level(env.width, widths) * 64 + themeIds.indexOf(env.theme) + 1) * 4096 +
+    if (env.own !== own) { caches.clear(); exactStyles.clear(); own = env.own; } // setVars was called
+    let id = (level(env.width, widths) * 64 + themeIds.indexOf(env.theme) + 1) * 4096 +
       (env.os === 'ios' ? 1 : env.os === 'web' ? 2 : 0) + (env.dark ? 4 : 0) + (env.pressed ? 8 : 0) + (env.reduced ? 16 : 0) +
-      (env.width > env.height ? 32 : 0) + (env.focused ? 64 : 0) + (env.disabled ? 128 : 0) +
-      (group?.pressed ? 256 : 0) + (group?.focused ? 512 : 0) + (group?.disabled ? 1024 : 0);
+      (env.width > env.height ? 32 : 0) + (env.focused ? 64 : 0) + (env.disabled ? 128 : 0);
+    if (env.smart) id += smartKey(env);
     let cache = caches.get(id);
     if (!cache) caches.set(id, (cache = new Map()));
     return (className) => {
       const known = cache.get(className);
       if (known !== undefined && known !== LIVE) return known;
       const { insets: i } = env;
-      const key = known === LIVE ? `${env.width} ${env.height} ${i?.top} ${i?.right} ${i?.bottom} ${i?.left}` : '';
-      if (key && key !== exactKey) { exactStyles.clear(); exactKey = key; }
-      const found = key && exactStyles.get(`${id} ${className}`);
+      const key = known === LIVE ? `${env.width} ${env.height} ${i?.top} ${i?.right} ${i?.bottom} ${i?.left} ${JSON.stringify(env.boxes)} ${id} ${className}` : '';
+      const found = key && exactStyles.get(key);
       if (found) return found;
       const [style, exact] = build(className, env);
       cache.set(className, exact ? LIVE : style);
-      if (key) exactStyles.set(`${id} ${className}`, style);
+      if (exactStyles.size > 500) exactStyles.clear(); // sizes change constantly while a window is dragged
+      if (key) exactStyles.set(key, style);
       return style;
     };
   };
 }
-module.exports = { createResolver, level, widthsOf, canChange, takeParts, MOTION, SMART, SAFE };
+module.exports = { createResolver, level, widthsOf, canChange, takeParts, MOTION, SMART, SAFE, FAMILY };
