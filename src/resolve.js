@@ -32,7 +32,7 @@ function live(value, env) {
   if (value.vh !== undefined) return (value.vh / 100) * env.height;
   return (env.insets?.[value.safe] ?? 0) * (value.negative ? -1 : 1);
 }
-const ONLY_ANDROID = /contrast|grayscale|hue-rotate|invert|saturate|sepia/;
+const ONLY_ANDROID = /blur|contrast|grayscale|hue-rotate|invert|saturate|sepia/;
 const isLive = (value) => value !== null && typeof value === 'object' &&
   (value.vw !== undefined || value.vh !== undefined || value.safe !== undefined);
 

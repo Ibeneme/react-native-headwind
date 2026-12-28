@@ -1,38 +1,39 @@
 // Only imported by files whose classes need state or props: focus:, group, peer, first:, grid, truncate, *-safe...
 import {
   Children, Fragment, cloneElement, createContext, createElement, forwardRef, isValidElement, useContext, useEffect, useMemo, useState,
-  useSyncExternalStore,
 } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import table from 'headwind-styles';
-import { createResolver, takeParts } from './resolve';
+import { SMART, createResolver, takeParts } from './resolve';
 import { useEnv } from './runtime';
 
+const NONE = {};
 const Groups = createContext(undefined); // name -> state of the nearest group/name
 const Boxes = createContext(undefined); // name -> width of the nearest @container/name
 const Peers = createContext(undefined);
 const Place = createContext(undefined); // { index, count } among brothers
 const noInsets = () => undefined;
-const forEnv = createResolver(table, undefined, (style) => {
+export const forEnv = createResolver(table, undefined, (style) => {
   const parts = takeParts(style);
   return { style: Object.freeze(style), parts };
 });
 
-const nothing = () => () => {};
-function usePeers(store) {
-  return useSyncExternalStore(store?.subscribe ?? nothing, () => store?.value, () => store?.value);
+const same = ({ pressed, focused, hovered, disabled }) => [pressed, focused, hovered, disabled];
+// These wrap only the elements that are a group, peer or container, so all others skip the extra hooks.
+function Group({ name, state, children }) {
+  const groups = useContext(Groups);
+  const value = useMemo(() => ({ ...groups, '': state, [name]: state }), [groups, name, ...same(state)]);
+  return createElement(Groups.Provider, { value }, children);
 }
-function createPeers() {
-  const listeners = new Set();
-  const store = {
-    value: {},
-    subscribe: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
-    set(name, state) {
-      store.value = { ...store.value, [name]: state };
-      listeners.forEach((fn) => fn());
-    },
-  };
-  return store;
+function Box({ name, width, children }) {
+  const boxes = useContext(Boxes);
+  const value = useMemo(() => ({ ...boxes, '': width, [name]: width }), [boxes, name, width]);
+  return createElement(Boxes.Provider, { value }, children);
+}
+function Peer({ name, state, children }) {
+  const set = useContext(Peers)?.set;
+  useEffect(() => { set?.(name, state); }, [set, name, ...same(state)]);
+  return children;
 }
 
 const between = (children, line) => Children.toArray(children).flatMap((child, i) =>
@@ -40,10 +41,16 @@ const between = (children, line) => Children.toArray(children).flatMap((child, i
 
 // Babel puts this around children that use first:, last:, odd:, even:, only: or peer.
 export function Family({ children, line }) {
-  const [peers] = useState(createPeers);
-  const all = Children.toArray(children);
-  const places = all.map((child, index) => createElement(Place.Provider, { key: child.key ?? index, value: { index, count: all.length } }, child));
-  return createElement(Peers.Provider, { value: peers }, between(places, line));
+  const [states, setStates] = useState(NONE);
+  const [set] = useState(() => (name, state) => setStates((old) => ({ ...old, [name]: state })));
+  const peers = useMemo(() => ({ states, set }), [states, set]);
+  // Kept between renders, so a new peer state only renders the elements that read it.
+  const content = useMemo(() => {
+    const all = Children.toArray(children);
+    return between(all.map((child, index) =>
+      createElement(Place.Provider, { key: child.key ?? index, value: { index, count: all.length } }, child)), line);
+  }, [children, line]);
+  return createElement(Peers.Provider, { value: peers }, content);
 }
 // Changes the real children, also when Babel put a Family around them.
 const mapChildren = (children, change) => {
@@ -67,6 +74,7 @@ function split(classes) {
     for (const key of ['own', 'before', 'after', '*']) found[key] = found[key].join(' ');
     for (const [, kind, name = ''] of found.own.matchAll(NAMES)) found.names[kind] = name;
     found.hovers = /hover:/.test(classes) || 'group' in found.names || 'peer' in found.names;
+    found.plain = !SMART.test(classes) && !classes.includes('active:');
     splits.set(classes, found);
   }
   return found;
@@ -82,49 +90,58 @@ function grid(children, columns, { gap = 0, columnGap = gap, rowGap = gap }, res
   return createElement(View, { style: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -columnGap / 2, rowGap } }, cells);
 }
 
-// Shared by smart() and animate(): works out the state, then turns className into props.
+// Classes that use no state only depend on the screen, so all elements share one lookup.
+let screenNow;
+let plainFind;
+const forScreen = (screen) => {
+  if (screen !== screenNow) { screenNow = screen; plainFind = forEnv({ ...screen, smart: true }); }
+  return plainFind;
+};
+
+// Shared by auto(), smart() and animate(): works out the state, then turns className into props.
 // find(env) returns className => { style, parts, ... }.
 export function useElement(Component, input, find, useInsets = noInsets, more) {
   const { className, contentContainerClassName, style, children, ...props } = input;
-  const { own, before, after, '*': each, names, hovers } = split(className || '');
+  const { own, before, after, '*': each, names, hovers, plain } = split(className || '');
   const screen = useEnv();
   const insets = useInsets();
   const groups = useContext(Groups);
   const boxes = useContext(Boxes);
-  const store = useContext(Peers);
-  const peers = usePeers(store);
+  const peers = useContext(Peers)?.states;
   const place = useContext(Place);
-  const [down, setDown] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const [width, setWidth] = useState();
+  const [now, setNow] = useState(NONE);
+  const { down = false, focused = false, hovered = false } = now;
+  const change = (part) => setNow((old) => ({ ...old, ...part }));
   const isGroup = 'group' in names;
   const isPeer = 'peer' in names;
   const isBox = '@container' in names;
   const canPress = Component === Pressable || Component === TouchableOpacity;
   const disabled = !!props.disabled || props.editable === false;
   const pressed = down && !disabled;
+  // Without state classes a press does not have to render anything.
+  const still = plain && !more && !contentContainerClassName && typeof style !== 'function';
   const on = (name, run) => {
     const theirs = props[name];
     props[name] = (event) => { run(event); theirs?.(event); };
   };
 
-  if (canPress) {
-    on('onPressIn', () => setDown(true));
-    on('onPressOut', () => setDown(false));
+  if (canPress && !still) {
+    on('onPressIn', () => change({ down: true }));
+    on('onPressOut', () => change({ down: false }));
   }
-  if (canPress || isGroup || Component === TextInput) {
-    on('onFocus', () => setFocused(true));
-    on('onBlur', () => setFocused(false));
+  // An input always keeps track, because its classes can start to use focus: while it has focus.
+  if (Component === TextInput || (!still && (canPress || isGroup))) {
+    on('onFocus', () => change({ focused: true }));
+    on('onBlur', () => change({ focused: false }));
   }
   if (hovers) {
-    on(Component === Pressable ? 'onHoverIn' : 'onPointerEnter', () => setHovered(true));
-    on(Component === Pressable ? 'onHoverOut' : 'onPointerLeave', () => setHovered(false));
+    on(Component === Pressable ? 'onHoverIn' : 'onPointerEnter', () => change({ hovered: true }));
+    on(Component === Pressable ? 'onHoverOut' : 'onPointerLeave', () => change({ hovered: false }));
   }
-  if (isBox) on('onLayout', (event) => setWidth(event.nativeEvent.layout.width));
+  if (isBox) on('onLayout', (event) => change({ width: event.nativeEvent.layout.width }));
 
-  const env = { ...screen, ...more, insets, smart: true, pressed, focused, hovered, disabled, groups, boxes, peers, place };
-  const resolve = find(env);
+  const env = still ? screen : { ...screen, ...more, insets, smart: true, pressed, focused, hovered, disabled, groups, boxes, peers, place };
+  const resolve = still ? forScreen(screen) : find(env);
   const found = resolve(own);
   const { lines, placeholder, divideX, divideY, divideColor, columns } = found.parts;
   if (lines) props.numberOfLines ??= lines;
@@ -148,13 +165,11 @@ export function useElement(Component, input, find, useInsets = noInsets, more) {
     if (before || after) content = [part(resolve, before, 'before'), createElement(Fragment, { key: 'own' }, content), part(resolve, after, 'after')];
   }
 
-  const state = useMemo(() => ({ pressed, focused, hovered, disabled }), [pressed, focused, hovered, disabled]);
-  useEffect(() => { if (isPeer) store?.set(names.peer, state); }, [isPeer, names.peer, state, store]);
-  const nextGroups = useMemo(() => ({ ...groups, '': state, [names.group]: state }), [groups, names.group, state]);
-  const nextBoxes = useMemo(() => ({ ...boxes, '': width, [names['@container']]: width }), [boxes, names, width]);
   const wrap = (element) => {
-    const inGroup = isGroup ? createElement(Groups.Provider, { value: nextGroups }, element) : element;
-    return isBox ? createElement(Boxes.Provider, { value: nextBoxes }, inGroup) : inGroup;
+    const state = { pressed, focused, hovered, disabled };
+    if (isGroup) element = createElement(Group, { name: names.group, state }, element);
+    if (isPeer) element = createElement(Peer, { name: names.peer, state }, element);
+    return isBox ? createElement(Box, { name: names['@container'], width: now.width }, element) : element;
   };
   return { env, found, props, content, wrap, style: typeof style === 'function' ? style({ pressed }) : style };
 }

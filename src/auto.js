@@ -4,17 +4,18 @@ import { createElement, forwardRef, useState } from 'react';
 import { animate } from 'headwind-optional/animated';
 import { useInsets } from 'headwind-optional/safe';
 import { MOTION } from './resolve';
-import { once, smart } from './smart';
+import { create, forEnv, once, useElement } from './smart';
 
 export { useInsets };
-export const auto = once((Component) => {
-  const Still = smart(Component, useInsets);
-  return forwardRef(function Headwind(props, ref) {
-    const moves = MOTION.test(props.className || '');
-    // Stays on the animated version once it was needed, so the element is not created again every time.
-    const [moved, setMoved] = useState(moves);
-    if (moves && !moved) setMoved(true);
-    if (__DEV__ && moves && !animate) console.warn(`[headwind] "${props.className}" needs react-native-reanimated 4`);
-    return createElement(animate && (moves || moved) ? animate(Component, useInsets) : Still, { ...props, ref });
-  });
-});
+export const auto = once((Component) => forwardRef(function Headwind(input, ref) {
+  const moves = MOTION.test(input.className || '');
+  // Stays on the animated version once it was needed, so the element is not created again every time.
+  const [moved, setMoved] = useState(moves);
+  if (moves && !moved) setMoved(true);
+  if (__DEV__ && moves && !animate) console.warn(`[headwind] "${input.className}" needs react-native-reanimated 4`);
+  const motion = animate && (moves || moved);
+  // Not a second component around smart(): an extra layer on every element is slow.
+  const { found, props, content, style, wrap } = useElement(Component, motion ? {} : input, forEnv, useInsets);
+  if (motion) return createElement(animate(Component, useInsets), { ...input, ref });
+  return wrap(create(Component, { ...props, ref, style: style ? [found.style, style] : found.style }, content));
+}));

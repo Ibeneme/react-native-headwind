@@ -6,3 +6,4 @@
 5. Keyframes of one animation must list the same transform functions in the same order.
 6. `npm run test:app` builds a new Expo app with your copy for iOS, Android and web.
 7. New animation, exit or spring names also go in `editor.css`. A test checks this.
+8. `SDK=54 npm run test:app` does the same with an older Expo version.

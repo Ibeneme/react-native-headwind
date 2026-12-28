@@ -14,7 +14,9 @@ Use Tailwind v4 classes in React Native. Works in **Expo Go** and in **plain Rea
 - [How to use it](#how-to-use-it)
 - [Animations](#animations)
 - [States, themes and more](#states-themes-and-more)
+- [Selectors, grid and containers](#selectors-grid-and-containers)
 - [What works and what doesn't](#what-works-and-what-doesnt)
+- [Speed](#speed)
 - [Something isn't working](#something-isnt-working)
 - [How it works](#how-it-works)
 
@@ -151,7 +153,7 @@ Put this on the first line of `App.tsx`, or in any `.ts` file in your project:
 /// <reference types="react-native-headwind" />
 ```
 
-Your editor will now accept `className`. It accepts it on every component, including ones Headwind doesn't style.
+Your editor will now accept `className`. It accepts it on every component, including ones Headwind doesn't style. When a component from a library may ignore `className`, Metro prints a warning.
 
 ## How to use it
 
@@ -182,7 +184,10 @@ export default function App() {
 | `active:` | the button is being pressed (`Pressable` only) |
 | `focus:` | the input or button has focus |
 | `disabled:` `enabled:` | the element has `disabled` (or `editable={false}`), or not |
-| `group-active:` `group-focus:` `group-disabled:` | the nearest parent with the class `group` is in that state |
+| `hover:` | a mouse or trackpad is over the element |
+| `group-active:` `group-focus:` `group-hover:` `group-disabled:` | the nearest parent with the class `group` is in that state |
+
+More are in [Selectors, grid and containers](#selectors-grid-and-containers).
 
 ```tsx
 <Pressable className="rounded-lg bg-blue-500 p-4 active:scale-95 active:bg-blue-700">
@@ -340,13 +345,17 @@ A transition class animates a style when it changes, instead of jumping.
 
 There are two full screens to copy from: [AnimationsDemo.js](example/AnimationsDemo.js) and [FeedDemo.js](example/FeedDemo.js).
 
-### When `className` comes from somewhere else
+### When `className` comes from a prop
 
-Headwind finds animation classes in text, ternaries, template strings, function calls such as `cn('animate-pop')`, and constants in the same file. It can't see into props or other files. Add `animated` there:
+This works by itself, also for state classes such as `focus:` and `truncate`:
 
 ```tsx
-const Card = ({ className }) => <View animated className={className} />;
+const Card = ({ className }) => <View className={className} />;
+
+<Card className="animate-enter p-4" />
 ```
+
+An element that gets its first animation class later is created again once, so its own state starts over.
 
 ### Good to know
 
@@ -399,13 +408,7 @@ Add blocks named `.theme-` to `global.css`:
 .theme-ocean { --color-brand: #0284c7; }
 ```
 
-Turn themes on in `babel.config.js`, then restart with an empty cache:
-
-```js
-plugins: [['react-native-headwind/babel', { themes: true }]],
-```
-
-Now `bg-brand` changes when you switch:
+Restart Metro after you add the first theme. Now `bg-brand` changes when you switch:
 
 ```tsx
 import { setTheme, useTheme } from 'react-native-headwind';
@@ -414,6 +417,18 @@ setTheme('ocean'); // setTheme(null) goes back
 ```
 
 Headwind does not remember the choice when the app closes. Save it yourself and call `setTheme` at start. A colored shadow with opacity, such as `shadow-brand/50`, keeps its first color.
+
+### Change a color while the app runs
+
+For colors you only know later, such as a customer's brand color:
+
+```tsx
+import { setVars } from 'react-native-headwind';
+
+setVars({ '--color-brand': '#0f766e' }); // setVars(null) goes back
+```
+
+It works for colors in your own `@theme`, and changes them in the whole app. Restart Metro after you use `setVars` for the first time.
 
 ### Your own breakpoints and animations
 
@@ -476,15 +491,13 @@ For any other component that accepts `style`, name it in `babel.config.js`:
 plugins: [['react-native-headwind/babel', { components: { 'some-library': ['Card'] } }]],
 ```
 
-### When these classes come from a prop
+### Monorepos
 
-State classes are found at build time, like animations. If `className` comes from props or another file, add the `smart` prop:
+Classes in your workspace packages are found by themselves. For another folder, name it in `global.css`:
 
-```tsx
-const Title = ({ className }) => <Text smart className={className} />;
+```css
+@source "../../packages/ui";
 ```
-
-It covers `focus:`, `disabled:`, `group`, `truncate`, `line-clamp-*`, `divide-*` and `placeholder-*`. The `-safe` classes must be written in the same file as the element.
 
 ### Editor autocomplete
 
@@ -503,6 +516,41 @@ and this in `.vscode/settings.json`:
   "tailwindCSS.classAttributes": ["className", "contentContainerClassName"]
 }
 ```
+
+## Selectors, grid and containers
+
+[example/SelectorsDemo.js](example/SelectorsDemo.js) shows everything in this section.
+
+```tsx
+{/* first, last, odd, even, only */}
+{names.map((name) => <Text key={name} className="p-3 odd:bg-slate-100 last:rounded-b-xl">{name}</Text>)}
+
+{/* a label that follows the input before it */}
+<TextInput className="peer border focus:border-blue-500" />
+<Text className="text-slate-400 peer-focus:text-blue-500">Name</Text>
+
+{/* named groups, for a group inside a group */}
+<Pressable className="group/card"><Text className="group-active/card:text-blue-500">Open</Text></Pressable>
+
+{/* grid with equal columns */}
+<View className="grid grid-cols-3 gap-4"><Card className="col-span-2" /><Card /></View>
+
+{/* follows the width of the parent, not of the screen */}
+<View className="@container"><Text className="text-sm @md:text-lg">Hello</Text></View>
+
+{/* extra views, and all children */}
+<View className="before:size-2 before:rounded-full before:bg-red-500 after:content-['new']" />
+<View className="flex-row gap-2 *:rounded-full *:p-2" />
+```
+
+| Class | Limits |
+| --- | --- |
+| `first:` `last:` `odd:` `even:` `only:` `peer-*` | The elements must be written next to each other in the same file. Not inside `FlatList`, where you have `index` |
+| `peer-active:` `peer-focus:` `peer-hover:` `peer-disabled:` | Unlike on the web, the peer may also come after the element |
+| `grid` | Only `grid-cols-*`, `col-span-*` and `gap-*`. No rows, and no columns of different sizes |
+| `@container` | Its children get their style after the first layout |
+
+When two states set the same thing, the later one wins: `group-*` and `peer-*`, `first:` and others, `odd:` and `even:`, `hover:`, `focus:`, `active:`, `disabled:`, then screen sizes.
 
 ## What works and what doesn't
 
@@ -536,11 +584,11 @@ On your own components, `className` is passed through as a normal prop.
 
 | Instead of | Use |
 | --- | --- |
-| `grid` | `flex-row flex-wrap gap-4` |
-| `hover:` | `active:` |
+| `[&>text]:p-4` and other free selectors | `*:p-4`, or a class on the child |
+| `grid-rows-*` `row-span-*` `grid-cols-[1fr_2fr]` | `flex-row` with `flex-1` and `flex-2` |
 | negative `space-x-*` | negative margins |
 
-`space-*` works like `gap-*`, so use one or the other. Filters such as `blur-*` and `grayscale` depend on the platform and React Native version, so check them on both phones. `brightness-*` works everywhere.
+`space-*` works like `gap-*`, so use one or the other. Filters depend on the phone. iOS shows only `brightness-*`, and Headwind warns about the others while you develop. `blur-*` needs Android 12 or newer.
 
 In development, a class Headwind doesn't know prints `[headwind] no style for "..."` in the console.
 
@@ -552,14 +600,26 @@ In development, a class Headwind doesn't know prints `[headwind] no style for ".
 | `Cannot find module 'babel-preset-expo'` | Run `npx expo install babel-preset-expo` |
 | `Unable to resolve "headwind-styles"` | `metro.config.js` is missing `withHeadwind(...)` |
 | `dark:` does nothing in Expo | Set `"userInterfaceStyle": "automatic"` in `app.json` |
-| `focus:`, `disabled:` or `truncate` does nothing | Add the [`smart` prop](#when-these-classes-come-from-a-prop) |
-| `setTheme` changes only some colors | Set [`themes: true`](#several-color-themes) and clear the cache |
-| `Unable to resolve "react-native-safe-area-context"` | Do the [safe area step](#screen-sizes-and-safe-areas) |
-| An animation class does nothing | Add the [`animated` prop](#when-classname-comes-from-somewhere-else), and check that Reanimated is installed |
+| `setTheme` or `setVars` changes only some colors | Restart Metro with an empty cache |
+| `pt-safe` does nothing, or `Unable to resolve "react-native-safe-area-context"` | Do the [safe area step](#screen-sizes-and-safe-areas) |
+| An animation class does nothing | Check that [Reanimated 4](#animations) is installed, then restart Metro |
 | `Unable to resolve "react-native-reanimated"` | Do the [animation install step](#animations) |
 | TypeScript says `className` does not exist | Do the [TypeScript step](#typescript) |
 | `dynamic className must be inside a component` | Classes with `dark:`, `active:` or a screen size must be used inside a component function |
 | A class in a brand-new top-level folder is ignored | Restart the dev server |
+
+## Speed
+
+Time to show a list of 400 rows (2,000 elements), in milliseconds. Lower is better.
+
+| Classes | Headwind | Uniwind 1.14.1 | NativeWind 4.2.7 |
+| --- | --- | --- | --- |
+| Written on the element | 103 | 164 | 277 |
+| With `dark:` | 112 | 171 | 274 |
+| Passed in as a prop | 184 | 165 | 293 |
+| Plain `StyleSheet`, same app | 105 | 162 | 221 |
+
+Uniwind is a little faster when classes come from a prop. The middle of 3 runs per library with [benchmark/Bench.js](benchmark/Bench.js), measured on an Android emulator with Expo SDK 54, React Native 0.81 and a production bundle in Expo Go. Real phones give other numbers. Uniwind Pro was not tested.
 
 ## How it works
 
