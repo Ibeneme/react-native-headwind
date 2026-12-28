@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- The README links to the new [installation page](docs/installation.md). No code changes.
+
 ## 0.3.1
 
 - Complete package details: author, homepage, link for reporting problems, and search words. No code changes.

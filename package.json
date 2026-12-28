@@ -1,6 +1,6 @@
 {
   "name": "react-native-headwind",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Tailwind CSS v4 classes for React Native and Expo Go, with dark mode, themes and ready-made animations. No native code.",
   "license": "MIT",
   "author": "Ibeneme (https://github.com/Ibeneme)",
