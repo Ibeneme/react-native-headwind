@@ -13,6 +13,7 @@ Use Tailwind v4 classes in React Native. Works in **Expo Go** and in **plain Rea
 - [TypeScript](#typescript)
 - [How to use it](#how-to-use-it)
 - [Animations](#animations)
+- [States, themes and more](#states-themes-and-more)
 - [What works and what doesn't](#what-works-and-what-doesnt)
 - [Something isn't working](#something-isnt-working)
 - [How it works](#how-it-works)
@@ -34,6 +35,14 @@ cd my-app
 npm install react-native-headwind
 npx expo install babel-preset-expo
 ```
+
+**Quick setup.** This does the config steps below for you. It never overwrites a file you changed; it prints what to add instead.
+
+```bash
+npx react-native-headwind init
+```
+
+Then go to step 5, or do it by hand:
 
 **3. Create `babel.config.js`** in the main folder of your app, next to `package.json`. If you already have one, just add the `plugins` line.
 
@@ -90,6 +99,14 @@ cd MyApp
 ```bash
 npm install react-native-headwind
 ```
+
+**Quick setup.** This does the config steps below for you. It never overwrites a file you changed; it prints what to add instead.
+
+```bash
+npx react-native-headwind init
+```
+
+Then go to step 6, or do it by hand:
 
 **3. Add the plugin to `babel.config.js`.**
 
@@ -159,7 +176,13 @@ export default function App() {
 | `dark:` | the phone is in dark mode |
 | `ios:` `android:` | the app runs on that platform |
 | `sm:` `md:` `lg:` `xl:` `2xl:` | the screen is at least 640, 768, 1024, 1280 or 1536 wide |
+| `web:` `native:` | the app runs in a browser, or on a phone |
+| `max-sm:` … `max-2xl:` | the screen is narrower than that size |
+| `landscape:` `portrait:` | the screen is wide or tall |
 | `active:` | the button is being pressed (`Pressable` only) |
+| `focus:` | the input or button has focus |
+| `disabled:` `enabled:` | the element has `disabled` (or `editable={false}`), or not |
+| `group-active:` `group-focus:` `group-disabled:` | the nearest parent with the class `group` is in that state |
 
 ```tsx
 <Pressable className="rounded-lg bg-blue-500 p-4 active:scale-95 active:bg-blue-700">
@@ -186,7 +209,7 @@ export default function App() {
 <ScrollView className="flex-1" contentContainerClassName="gap-4 p-4" />
 ```
 
-**Your own colors and fonts.** Create `global.css` next to `package.json`. You don't import it anywhere, and it doesn't need `@import "tailwindcss"`.
+**Your own colors and fonts.** Create `global.css` next to `package.json`. You don't import it anywhere, and `@import "tailwindcss"` is only there for [editor autocomplete](#editor-autocomplete).
 
 ```css
 @theme {
@@ -332,6 +355,155 @@ const Card = ({ className }) => <View animated className={className} />;
 - While it plays, an animation that moves an element replaces its own `rotate-*`, `scale-*` or `translate-*`. Put those on a parent.
 - React Native's own `Animated.View` can't play these. Use a plain `View`.
 
+## States, themes and more
+
+[example/MoreDemo.js](example/MoreDemo.js) shows everything in this section.
+
+### Style a child when its parent is pressed
+
+```tsx
+<Pressable disabled={busy} className="group rounded-full bg-blue-500 p-4 disabled:bg-gray-300">
+  <Text className="text-white group-active:text-yellow-200 group-disabled:text-gray-500">Save</Text>
+</Pressable>
+```
+
+### Cut long text
+
+`truncate` keeps one line. `line-clamp-3` keeps three.
+
+### Screen sizes and safe areas
+
+`w-screen`, `h-screen`, `h-[40vh]` and `w-[50vw]` follow rotation and window size.
+
+`pt-safe`, `pb-safe`, `px-safe`, `p-safe`, `mt-safe`, `top-safe`, `bottom-safe` and the others keep content clear of the notch and home bar. They need one more package, and `<SafeAreaProvider>` around your app (Expo Router already has it):
+
+```bash
+npx expo install react-native-safe-area-context
+```
+
+### Gradients
+
+```tsx
+<View className="bg-linear-to-r from-violet-600 via-fuchsia-500 to-orange-400" />
+<View className="bg-radial from-yellow-200 to-rose-500" />
+```
+
+`bg-linear-45` sets an angle, and `from-10%` moves a color. Gradients need the New Architecture, which Expo Go uses. React Native still calls them experimental in older versions.
+
+### Several color themes
+
+Add blocks named `.theme-` to `global.css`:
+
+```css
+@theme { --color-brand: #7c3aed; }
+.theme-ocean { --color-brand: #0284c7; }
+```
+
+Turn themes on in `babel.config.js`, then restart with an empty cache:
+
+```js
+plugins: [['react-native-headwind/babel', { themes: true }]],
+```
+
+Now `bg-brand` changes when you switch:
+
+```tsx
+import { setTheme, useTheme } from 'react-native-headwind';
+
+setTheme('ocean'); // setTheme(null) goes back
+```
+
+Headwind does not remember the choice when the app closes. Save it yourself and call `setTheme` at start. A colored shadow with opacity, such as `shadow-brand/50`, keeps its first color.
+
+### Your own breakpoints and animations
+
+```css
+@theme {
+  --breakpoint-tablet: 700px;
+  --animate-wobble: wobble 1s ease-in-out infinite;
+  @keyframes wobble { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+}
+```
+
+Use them as `tablet:p-8`, `max-tablet:hidden` and `animate-wobble`. In a keyframe, always list the same transforms in the same order.
+
+### Leave with an animation
+
+These play when the element is removed. They need [Reanimated](#animations). `duration-*` changes their speed.
+
+`exit-fade` `exit-fade-up` `exit-fade-down` `exit-zoom` `exit-slide-left` `exit-slide-right` `exit-sheet-down`
+
+```tsx
+{open && <View className="animate-sheet-up exit-sheet-down" />}
+```
+
+The element itself must be removed. If a parent such as `Modal` disappears, there is no time to animate.
+
+### Springs
+
+Add `ease-spring`, `ease-spring-snappy` (less bounce) or `ease-spring-bouncy` (more) to any animation or transition.
+
+### Counting, scrolling and swiping
+
+```tsx
+import { CountUp, MotionScroll, ScrollEffect, Swipe } from 'react-native-headwind/motion';
+
+<CountUp to={1250} format={(n) => `$${Math.round(n)}`} className="text-4xl font-bold" />
+
+<MotionScroll>
+  <ScrollEffect effect="parallax"><Header /></ScrollEffect>
+  <ScrollEffect effect="reveal"><Card /></ScrollEffect>
+</MotionScroll>
+
+<Swipe directions={['left', 'right']} onSwipe={() => remove(id)} className="rounded-xl bg-white p-4" />
+```
+
+| Component | Props |
+| --- | --- |
+| `CountUp` | `to`, `from`, `duration`, `format` |
+| `ScrollEffect` | `effect`: `parallax`, `fade`, `shrink` or `reveal`. Must be directly inside `MotionScroll`. Give what comes after a `parallax` header a background, such as `bg-white`, so it covers the header |
+| `Swipe` | `directions` (`left` `right` `up` `down`), `onSwipe(direction)`, `distance`. Give people a button too: not everyone can swipe |
+
+They need [Reanimated](#animations), and follow the phone's reduce motion setting.
+
+### Icons, images and other libraries
+
+`className` works on icons from `@expo/vector-icons`, `react-native-vector-icons` and `lucide-react-native` (`text-red-500` sets the color, `size-6` the size), on `Image` from `expo-image`, on `FlashList`, and on the lists and inputs from `react-native-gesture-handler`.
+
+For any other component that accepts `style`, name it in `babel.config.js`:
+
+```js
+plugins: [['react-native-headwind/babel', { components: { 'some-library': ['Card'] } }]],
+```
+
+### When these classes come from a prop
+
+State classes are found at build time, like animations. If `className` comes from props or another file, add the `smart` prop:
+
+```tsx
+const Title = ({ className }) => <Text smart className={className} />;
+```
+
+It covers `focus:`, `disabled:`, `group`, `truncate`, `line-clamp-*`, `divide-*` and `placeholder-*`. The `-safe` classes must be written in the same file as the element.
+
+### Editor autocomplete
+
+Install the **Tailwind CSS IntelliSense** extension in VS Code. `init` sets it up. By hand, put this at the top of `global.css`:
+
+```css
+@import "tailwindcss";
+@import "react-native-headwind/editor.css";
+```
+
+and this in `.vscode/settings.json`:
+
+```json
+{
+  "tailwindCSS.experimental.configFile": "global.css",
+  "tailwindCSS.classAttributes": ["className", "contentContainerClassName"]
+}
+```
+
 ## What works and what doesn't
 
 **Components**
@@ -339,6 +511,9 @@ const Card = ({ className }) => <View animated className={className} />;
 - From `react-native`: `View`, `Text`, `TextInput`, `Pressable`, `ScrollView`, `Image`, `ImageBackground`, `KeyboardAvoidingView`, `TouchableOpacity`, `FlatList`, `SectionList`
 - `Animated.View` and the other `Animated.` versions of those, from `react-native` or `react-native-reanimated`
 - `SafeAreaView` from `react-native-safe-area-context`
+
+- `Image` from `expo-image`, icons, and [other libraries](#icons-images-and-other-libraries)
+- iOS, Android and web (with `react-native-web`)
 
 On your own components, `className` is passed through as a normal prop.
 
@@ -352,17 +527,20 @@ On your own components, `className` is passed through as a normal prop.
 | Color | `bg-blue-500` `text-white/70` `bg-[#123456]` `opacity-50` |
 | Borders and shadows | `border` `border-t` `border-l-red-500` `border-dashed` `rounded-xl` `rounded-t-lg` `shadow-md` |
 | Transforms | `rotate-45` `scale-95` `translate-x-2` `-translate-y-1/2` `skew-x-6` |
+| Between children | `space-y-4` `space-x-2` `divide-y` `divide-gray-200` |
+| Effects | `bg-linear-to-r` `shadow-red-500/50` `outline-2` `blur-sm` `brightness-50` `mix-blend-multiply` |
+| Numbers and inputs | `tabular-nums` `placeholder-gray-400` `tint-red-500` `origin-top-left` |
 | Other | `object-cover` `aspect-video` `pointer-events-none` `select-none` |
 
 **Not supported**
 
 | Instead of | Use |
 | --- | --- |
-| `space-x-*`, `space-y-*` | `gap-*` |
-| `w-screen`, `h-screen` | `w-full`, `h-full` or `flex-1` |
-| `truncate` | `numberOfLines={1}` on `Text` |
-| `hover:` | `active:` on `Pressable` |
-| gradients, `grid`, `group-*`, `divide-*`, colored shadows | a dedicated library, or `style` |
+| `grid` | `flex-row flex-wrap gap-4` |
+| `hover:` | `active:` |
+| negative `space-x-*` | negative margins |
+
+`space-*` works like `gap-*`, so use one or the other. Filters such as `blur-*` and `grayscale` depend on the platform and React Native version, so check them on both phones. `brightness-*` works everywhere.
 
 In development, a class Headwind doesn't know prints `[headwind] no style for "..."` in the console.
 
@@ -374,6 +552,9 @@ In development, a class Headwind doesn't know prints `[headwind] no style for ".
 | `Cannot find module 'babel-preset-expo'` | Run `npx expo install babel-preset-expo` |
 | `Unable to resolve "headwind-styles"` | `metro.config.js` is missing `withHeadwind(...)` |
 | `dark:` does nothing in Expo | Set `"userInterfaceStyle": "automatic"` in `app.json` |
+| `focus:`, `disabled:` or `truncate` does nothing | Add the [`smart` prop](#when-these-classes-come-from-a-prop) |
+| `setTheme` changes only some colors | Set [`themes: true`](#several-color-themes) and clear the cache |
+| `Unable to resolve "react-native-safe-area-context"` | Do the [safe area step](#screen-sizes-and-safe-areas) |
 | An animation class does nothing | Add the [`animated` prop](#when-classname-comes-from-somewhere-else), and check that Reanimated is installed |
 | `Unable to resolve "react-native-reanimated"` | Do the [animation install step](#animations) |
 | TypeScript says `className` does not exist | Do the [TypeScript step](#typescript) |

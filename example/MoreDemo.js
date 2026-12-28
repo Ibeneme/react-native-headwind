@@ -12,7 +12,7 @@ const long = 'A long sentence that keeps going and going until there is no more 
 
 function Section({ title, children }) {
   return (
-    <ScrollEffect className="gap-3 px-5 py-4">
+    <ScrollEffect className="gap-3 bg-white px-5 py-4">
       <Text className="text-lg font-bold text-slate-900">{title}</Text>
       {children}
     </ScrollEffect>

@@ -1,5 +1,5 @@
 // Only imported by files that use an animation class, so Reanimated stays optional.
-import { createElement, forwardRef, useSyncExternalStore } from 'react';
+import { createElement, forwardRef, useEffect, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   FadeOut, FadeOutDown, FadeOutUp, SlideOutDown, SlideOutLeft, SlideOutRight, ZoomOut, cubicBezier, linear, useReducedMotion,
@@ -54,6 +54,14 @@ export const animate = once((Component, useInsets) => {
     const { style: own, motion, effect, exit } = found;
     const all = [own, !canNest && motion, style];
     if (exit) props.exiting ??= leave(exit);
+    // Reanimated shows elements with an exit for one frame before their entrance starts, so begin at its first frame.
+    const [started, setStarted] = useState(false);
+    useEffect(() => {
+      if (!exit) return undefined;
+      const timer = setTimeout(() => setStarted(true), 100);
+      return () => clearTimeout(timer);
+    }, []);
+    if (exit && !started && own.animationFillMode) all.push(own.animationName?.['0%']);
     if (effect === 'glow') {
       const { backgroundColor } = StyleSheet.flatten(all); // glow in the element's own color
       if (/^#[\da-f]{6}$/i.test(backgroundColor)) all.push({ animationName: glow(backgroundColor) });
