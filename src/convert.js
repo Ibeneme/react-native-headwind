@@ -30,9 +30,11 @@ const FLEX = {
 // The only keywords React Native accepts for these.
 const KEYWORDS = {
   display: ['none', 'flex', 'contents'], position: ['absolute', 'relative', 'static'],
+  'vertical-align': ['auto', 'top', 'bottom', 'middle'], 'box-sizing': ['border-box', 'content-box'],
+  'outline-style': ['solid', 'dotted', 'dashed'],
   overflow: ['visible', 'hidden', 'scroll'], 'text-align': ['auto', 'left', 'right', 'center', 'justify'],
 };
-const LENGTH = /width|height|basis|gap|margin|padding|radius|size|spacing|^(top|right|bottom|left|inset.*)$/;
+const LENGTH = /offset|width|height|basis|gap|margin|padding|radius|size|spacing|^(top|right|bottom|left|inset.*)$/;
 const TRANSFORM_VAR = /^--tw-(translate|scale|rotate|skew)-([xy])$/;
 const ALLOWED = new Set(('width height min-width min-height max-width max-height ' +
   'padding padding-top padding-right padding-bottom padding-left padding-inline padding-block ' +
@@ -44,7 +46,8 @@ const ALLOWED = new Set(('width height min-width min-height max-width max-height
   'border-top-left-radius border-top-right-radius border-bottom-left-radius border-bottom-right-radius ' +
   'font-size font-weight font-style letter-spacing line-height text-align text-transform ' +
   'text-decoration-line text-decoration-color aspect-ratio box-shadow font-family object-fit ' +
-  'pointer-events user-select backface-visibility ' +
+  'pointer-events user-select backface-visibility outline-width outline-style outline-color outline-offset ' +
+  'mix-blend-mode isolation box-sizing vertical-align tint-color ' +
   'border-top-color border-right-color border-bottom-color border-left-color ' +
   Object.keys(RENAME).join(' ')).split(' '));
 
@@ -107,14 +110,115 @@ function color(value) {
   return rgb.alpha === undefined || rgb.alpha === 1 ? formatHex(rgb) : formatRgb(rgb);
 }
 
+// Values that need the live screen: { vw: 100 }, { vh: 50 } or { safe: 'top' }. resolve.js fills them in.
+function toLive(value) {
+  const screen = value.match(/^(-?[\d.]+)[dsl]?(vw|vh)$/);
+  if (screen) return { [screen[2]]: Number(screen[1]) };
+  const safe = value.match(/^(calc\()?env\(safe-area-inset-(\w+)\)( \* -1\))?$/);
+  return safe ? { safe: safe[2], ...(safe[3] && { negative: true }) } : null;
+}
+
+const ORIGIN = { left: 0, top: 0, center: '50%', right: '100%', bottom: '100%' };
+function toOrigin(value) {
+  const parts = value.split(' ');
+  if (parts.length === 1) parts.push('center');
+  if (/top|bottom/.test(parts[0]) || /left|right/.test(parts[1])) parts.reverse(); // "top left" -> x first
+  const out = parts.slice(0, 2).map((p) => ORIGIN[p] ?? (p.includes('%') ? toPercent(p) : toNumber(p)));
+  return out.includes(null) ? null : [...out, 0];
+}
+
+const FILTER_VAR = /^--tw-(blur|brightness|contrast|grayscale|hue-rotate|invert|saturate|sepia)$/;
+const NUMERIC_VAR = /^--tw-(ordinal|slashed-zero|numeric-figure|numeric-spacing|numeric-fraction)$/;
+const GRADIENT_VAR = /^--tw-gradient-(from|via|to)(-position)?$/;
+const HANDLED = /^(filter|font-variant-numeric|white-space|-webkit-box-orient)$/; // read from variables, or not needed
+
+// Parts that several classes build together, kept as __ keys until resolve.js joins them.
+// Returns true when the declaration was used here.
+function convertPart(prop, value, style) {
+  const filter = prop.match(FILTER_VAR);
+  if (filter) {
+    const inner = value.slice(value.indexOf('(') + 1, -1);
+    style[`__filter_${filter[1]}`] = `${filter[1]}(${toNumber(inner) !== null && /px|rem/.test(inner) ? `${toNumber(inner)}px` : inner})`;
+  } else if (NUMERIC_VAR.test(prop)) style[`__number_${prop}`] = value;
+  else if (prop === '--tw-gradient-position') style.__gradientAt = value.replace(/ ?in \w+$/, '');
+  else if (GRADIENT_VAR.test(prop)) {
+    const [, stop, position] = prop.match(GRADIENT_VAR);
+    if (position) style[`__${stop}At`] = value;
+    else if (color(value)) style[`__${stop}`] = color(value);
+  } else if (prop === '--tw-shadow-color') {
+    if (color(value)) style.__shadowColor = color(value);
+  } else if (prop === 'background-image' && /^(linear|radial)-gradient|^none$/.test(value)) style.__gradient = value.split('-')[0];
+  else if (prop === 'text-overflow') style.__lines = value === 'ellipsis' ? 1 : 0;
+  else if (prop === '-webkit-line-clamp') style.__lines = Number(value) || 0;
+  else return HANDLED.test(prop) || value === '-webkit-box';
+  return true;
+}
+
+const EASING = /^(linear|ease|ease-in|ease-out|ease-in-out)$/;
+// "--animate-wobble: wobble 1s ease-in-out infinite" with its @keyframes.
+function convertAnimation(value, keyframes, vars) {
+  const style = { animationDuration: 0, animationIterationCount: 1 };
+  let times = 0;
+  for (const word of value.match(/[^\s(]+(\([^)]*\))?/g) ?? []) {
+    if (keyframes[word]) {
+      style.animationName = {};
+      for (const [at, decls] of keyframes[word]) {
+        const frame = {}, transform = [];
+        for (const [prop, raw] of decls) {
+          const v = resolveVars(raw, vars);
+          if (prop === 'transform') transform.push(...toTransform(v));
+          else if (/^(rotate|scale|translate)$/.test(prop)) transform.push(...toTransform(`${prop}(${v.replace(/ /g, ', ')})`));
+          else if (prop === 'animation-timing-function') { if (EASING.test(v)) frame.animationTimingFunction = v; }
+          else convertDecl(prop, v, frame);
+        }
+        if (transform.length) frame.transform = transform;
+        style.animationName[at] = frame;
+      }
+    } else if (/^-?[\d.]+m?s$/.test(word)) {
+      style[times++ ? 'animationDelay' : 'animationDuration'] = parseFloat(word) * (word.endsWith('ms') ? 1 : 1000);
+    } else if (EASING.test(word)) style.animationTimingFunction = word;
+    else if (word.startsWith('cubic-bezier(')) style.animationTimingFunction = word.slice(13, -1).split(',').map(Number);
+    else if (word === 'infinite' || /^[\d.]+$/.test(word)) style.animationIterationCount = word === 'infinite' ? word : Number(word);
+    else if (/^(normal|reverse|alternate|alternate-reverse)$/.test(word)) style.animationDirection = word;
+    else if (/^(forwards|backwards|both)$/.test(word)) style.animationFillMode = word;
+  }
+  return style.animationName ? style : null;
+}
+
+// "rotate(3deg) translate(4px, 50%)" -> [{ rotate: '3deg' }, { translateX: 4 }, { translateY: '50%' }]
+function toTransform(value) {
+  const out = [];
+  for (const [, name, args] of value.matchAll(/(\w+)\(((?:[^()]|\([^()]*\))*)\)/g)) {
+    const values = args.split(',').map((a) => a.trim());
+    if (name === 'translate') out.push({ translateX: toLength(values[0]) }, { translateY: toLength(values[1] ?? '0') });
+    else if (name.startsWith('translate')) out.push({ [name]: toLength(values[0]) });
+    else if (name === 'scale' && values[1]) out.push({ scaleX: toScale(values[0]) }, { scaleY: toScale(values[1]) });
+    else if (name.startsWith('scale')) out.push({ [name]: toScale(values[0]) });
+    else if (/^(rotate|skew)[XYZ]?$/.test(name)) out.push({ [name]: values[0] });
+    else if (name === 'perspective') out.push({ perspective: toNumber(values[0]) });
+  }
+  return out;
+}
+const toLength = (v) => (v.includes('%') ? toPercent(v) : toNumber(v)) ?? 0;
+
 function convertDecl(prop, raw, style) {
   if (prop === 'line-height') return;               // handled below
   if (EXPAND[prop]) return EXPAND[prop].map((p) => convertDecl(p, raw, style)).includes(false) ? false : undefined;
   if (/^border-.+-style$/.test(prop)) return;        // React Native has one borderStyle for all sides
   if (prop === '-webkit-user-select') return;
-  if (!ALLOWED.has(prop)) return false;
+  if (!ALLOWED.has(prop) && prop !== 'transform-origin') return false;
   let v = raw.trim().replace(/\s+/g, ' ');
   const key = RENAME[prop] ?? camel(prop);
+  if (prop === 'transform-origin') {
+    style.transformOrigin = toOrigin(v);
+    return style.transformOrigin ? undefined : false;
+  }
+  const live = toLive(v);
+  if (live) {
+    if (!LENGTH.test(prop)) return false;
+    style[key] = live;
+    return;
+  }
   if (prop === 'box-shadow') {
     const parts = v.split(/,(?![^(]*\))/).map((s) => s.trim()).filter((s) => s && s !== '0 0 #0000');
     // Reanimated rejects "rgb(0 0 0 / 0.1)", so write colors as rgba(0, 0, 0, 0.1).
@@ -142,8 +246,10 @@ function convertDecl(prop, raw, style) {
   }
 }
 
-// CSS from Tailwind -> { className: [order, styleObject] }
-function cssToStyles(css) {
+const unescape = (selector) => selector.replace(/\\(.)/g, '$1');
+
+// CSS from Tailwind -> { className: [order, styleObject] }. themeVars replaces @theme values.
+function cssToStyles(css, themeVars) {
   const root = postcss.parse(css);
   const theme = {};
   root.walkAtRules('property', (at) => {
@@ -152,12 +258,50 @@ function cssToStyles(css) {
   root.walkRules((rule) => {
     if (/:root|:host/.test(rule.selector)) rule.walkDecls((d) => { theme[d.prop] = d.value; });
   });
+  const themes = {};
+  root.walkRules(/^\.theme-/, (rule) => {
+    const vars = (themes[rule.selector.slice(7)] ??= {});
+    rule.walkDecls(/^--/, (d) => { vars[d.prop] = d.value; });
+  });
+  Object.assign(theme, themeVars);
+  const keyframes = {};
+  root.walkAtRules('keyframes', (at) => {
+    keyframes[at.params] = at.nodes.filter((n) => n.type === 'rule').map((r) => [
+      r.selector.replace(/\bfrom\b/, '0%').replace(/\bto\b/, '100%').replace(/\s/g, ''),
+      r.nodes.filter((n) => n.type === 'decl').map((d) => [d.prop, d.value]),
+    ]);
+  });
   const out = {}, skipped = new Set();
   let order = 0;
   root.walkRules((rule) => {
-    if (!rule.selector.startsWith('.') || rule.parent.type === 'rule') return;
-    const name = rule.selector.slice(1).replace(/\\(.)/g, '$1');
-    const decls = rule.nodes.filter((n) => n.type === 'decl');   // skips &:hover, @supports
+    // space-* and divide-* style the children, so they are handled apart.
+    const between = rule.selector.match(/^:where\(\.(.+) > :not\(:last-child\)\)$/);
+    const placeholder = rule.selector.match(/^\.(.+)::placeholder$/);
+    if (between || placeholder) {
+      const name = unescape((between ?? placeholder)[1]);
+      const style = {};
+      rule.each((d) => {
+        if (d.type !== 'decl' || d.prop.startsWith('--')) return;
+        const v = resolveVars(d.value, { ...theme, '--tw-space-x-reverse': '0', '--tw-space-y-reverse': '0', '--tw-divide-x-reverse': '0', '--tw-divide-y-reverse': '0' });
+        if (placeholder) { if (d.prop === 'color') style.__placeholder = color(v); }
+        else if (d.prop === 'margin-block-end' && toNumber(v) >= 0) style.rowGap = toNumber(v);
+        else if (d.prop === 'margin-inline-end' && toNumber(v) >= 0) style.columnGap = toNumber(v);
+        else if (d.prop === 'border-bottom-width') style.__divideY = toNumber(v);
+        else if (d.prop === 'border-inline-end-width') style.__divideX = toNumber(v);
+        else if (d.prop === 'border-color') style.__divideColor = color(v);
+      });
+      if (Object.keys(style).length) out[name] = [order++, style];
+      else skipped.add(name);
+      return;
+    }
+    if (!rule.selector.startsWith('.') || rule.selector.startsWith('.theme-') || rule.parent.type === 'rule') return;
+    const name = unescape(rule.selector.slice(1));
+    const decls = rule.nodes.filter((n) => n.type === 'decl');   // skips &:hover
+    // Tailwind bakes theme colors with opacity into the plain value; the @supports copy still has the variable.
+    if (themeVars) rule.walkAtRules('supports', (at) => at.walkDecls((d) => {
+      const i = decls.findIndex((x) => x.prop === d.prop);
+      if (i >= 0 && d.prop !== '--tw-shadow-color' && /^color-mix/.test(d.value)) decls[i] = d;
+    }));
     const vars = { ...theme };
     for (const d of decls) if (d.prop.startsWith('--')) vars[d.prop] = d.value;
     const style = {};
@@ -167,7 +311,14 @@ function cssToStyles(css) {
         if (convertTransform(d.prop, resolveVars(d.value, vars), style) === false) ok = false;
         continue;
       }
+      if (convertPart(d.prop, resolveVars(d.value, vars), style)) continue;
       if (d.prop.startsWith('--')) continue;
+      if (d.prop === 'animation') {
+        const own = convertAnimation(resolveVars(d.value, vars), keyframes, vars);
+        if (own) Object.assign(style, own);
+        else ok = false;
+        continue;
+      }
       if (/^(translate|scale|transform)$/.test(d.prop) && d.value.includes('var(--tw-')) continue; // read from the variables
       if (convertDecl(d.prop, resolveVars(d.value, vars), style) === false) ok = false;
     }
@@ -181,6 +332,6 @@ function cssToStyles(css) {
     if (ok && Object.keys(style).length) out[name] = [order++, style];
     else skipped.add(name);
   });
-  return { styles: out, skipped: [...skipped] };
+  return { styles: out, skipped: [...skipped], themes };
 }
-module.exports = { cssToStyles };
+module.exports = { cssToStyles, toNumber };

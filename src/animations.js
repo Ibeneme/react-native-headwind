@@ -1,3 +1,4 @@
+const { takeParts } = require('./resolve');
 // Every animation class as plain data. No Reanimated import, so Node, Babel and tests can load it.
 // Keyframes of one animation must list the same transform functions in the same order.
 const LAND = [0.16, 1, 0.3, 1];       // quick start, soft landing
@@ -85,7 +86,20 @@ const TRANSITIONS = {
   'transition-shadow': ['boxShadow'],
   'transition-transform': ['transform'],
 };
-const EASES = { 'ease-linear': 'linear', 'ease-in': 'ease-in', 'ease-out': 'ease-out', 'ease-in-out': 'ease-in-out' };
+// A spring as a list of points from 0 to 1. Less damping means more bounce.
+const spring = (damping) => {
+  const speed = 7 / damping, wave = speed * Math.sqrt(1 - damping ** 2);
+  const at = (x) => 1 - Math.exp(-7 * x) * (Math.cos(wave * x) + (7 / wave) * Math.sin(wave * x));
+  return { points: Array.from({ length: 31 }, (_, i) => (i === 30 ? 1 : Math.round(at(i / 30) * 1000) / 1000)) };
+};
+// Reanimated builder and default time, for elements that are removed from the screen.
+const EXITS = {
+  fade: ['FadeOut', 200], 'fade-up': ['FadeOutUp', 240], 'fade-down': ['FadeOutDown', 240], zoom: ['ZoomOut', 200],
+  'slide-left': ['SlideOutLeft', 280], 'slide-right': ['SlideOutRight', 280], 'sheet-down': ['SlideOutDown', 300],
+};
+const EASES = {
+  'ease-spring': spring(0.6), 'ease-spring-bouncy': spring(0.35), 'ease-spring-snappy': spring(0.8),
+  'ease-linear': 'linear', 'ease-in': 'ease-in', 'ease-out': 'ease-out', 'ease-in-out': 'ease-in-out' };
 
 // down/up are the times for pressing and letting go.
 const PRESSES = {
@@ -100,6 +114,7 @@ const TIME = /^(duration|delay)-(?:(\d+)|\[(\d*\.?\d+)(ms|s)\])$/;
 function animationStyle(name, env) {
   if (name === 'animate-none') return { animationName: 'none', __effect: undefined };
   if (name.startsWith('animate-')) return PRESETS[name.slice(8)];
+  if (name.startsWith('exit-')) return EXITS[name.slice(5)] && { __exit: EXITS[name.slice(5)] };
   if (TRANSITIONS[name]) return move(TRANSITIONS[name], 150, STANDARD);
   if (EASES[name]) return { __ease: EASES[name] };
   const press = PRESSES[name];
@@ -115,9 +130,10 @@ function animationStyle(name, env) {
 }
 
 // Applies duration-*, delay-*, ease-* and repeat-* last, so their order in className never matters.
-// Returns { style, motion, effect }; motion is set only when an effect plays it on an inner view.
-function finishMotion(merged, env, bezier) {
-  const { __effect, __press, __duration, __delay, __ease, __repeat, ...style } = merged;
+// Returns { style, motion, effect, exit, parts }; motion is set only when an effect plays it on an inner view.
+function finishMotion(merged, env, bezier, linear) {
+  const { __effect, __press, __duration, __delay, __ease, __repeat, __exit, ...style } = merged;
+  const parts = takeParts(style);
   if (__press && style.transitionProperty !== 'all') {
     const others = Array.isArray(style.transitionProperty) ? style.transitionProperty : [];
     Object.assign(style, move([...new Set([...others, ...__press.props])], __press.ms));
@@ -127,7 +143,7 @@ function finishMotion(merged, env, bezier) {
   if (!animated || env.reduced) for (const key in style) if (key.startsWith('animation')) delete style[key];
   if (env.reduced) {
     for (const key in style) if (key.startsWith('transition')) delete style[key];
-    return { style: Object.freeze(style) };
+    return { style: Object.freeze(style), parts };
   }
   for (const kind of [animated && 'animation', transitions && 'transition']) {
     if (!kind) continue;
@@ -136,6 +152,7 @@ function finishMotion(merged, env, bezier) {
     if (__ease) style[`${kind}TimingFunction`] = __ease;
     const ease = style[`${kind}TimingFunction`];
     if (Array.isArray(ease)) style[`${kind}TimingFunction`] = bezier(...ease);
+    else if (ease?.points) style[`${kind}TimingFunction`] = linear(...ease.points);
   }
   if (animated && __repeat !== undefined) style.animationIterationCount = __repeat;
   // 'both' would keep holding transform after an entrance and hide press effects. Entrances end at rest,
@@ -146,7 +163,8 @@ function finishMotion(merged, env, bezier) {
     motion = {};
     for (const key in style) if (key.startsWith('animation')) { motion[key] = style[key]; delete style[key]; }
   }
-  return { style: Object.freeze(style), motion, effect: animated ? __effect : undefined };
+  const exit = __exit && [__exit[0], __duration ?? __exit[1]];
+  return { style: Object.freeze(style), motion, effect: animated ? __effect : undefined, exit, parts };
 }
 
-module.exports = { PRESETS, RING, glow, animationStyle, finishMotion };
+module.exports = { PRESETS, EXITS, EASES, RING, glow, animationStyle, finishMotion };

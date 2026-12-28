@@ -61,7 +61,7 @@ test('reads custom fonts and colors from global.css', async () => {
 
 test('never emits values React Native rejects', async () => {
   assert.deepStrictEqual(await resolve('opacity-50'), { opacity: 0.5 });
-  assert.deepStrictEqual(await resolve('w-screen h-fit block fixed border-current font-sans w-[calc(100%-20px)]'), {});
+  assert.deepStrictEqual(await resolve('h-fit block fixed border-current font-sans w-[calc(100%-20px)]'), {});
 });
 
 test('supports the 2xl breakpoint', async () => {

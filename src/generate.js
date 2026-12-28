@@ -1,7 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 const { compile } = require('tailwindcss');
-const { cssToStyles } = require('./convert');
+const postcss = require('postcss');
+const { cssToStyles, toNumber } = require('./convert');
 
 const SOURCE = /\.(jsx?|tsx?)$/;
 const OUTPUT = 'headwind.generated.js';
@@ -28,10 +29,25 @@ function candidates(code) {
   return found;
 }
 
+// These are always added below; editors want them in global.css too.
+const KNOWN_IMPORT = /@import\s+["'](tailwindcss|react-native-headwind)[^;]*;/g;
+
+// { tablet: 700 } from "@theme { --breakpoint-tablet: 700px }"
+function ownBreakpoints(css) {
+  const out = {};
+  postcss.parse(css).walkAtRules('theme', (at) => at.walkDecls(/^--breakpoint-/, (d) => {
+    const width = toNumber(d.value);
+    if (width !== null) out[d.prop.slice(13)] = width;
+  }));
+  return out;
+}
+
 async function createGenerator(root) {
-  const userCss = path.join(root, 'global.css');
+  const userFile = path.join(root, 'global.css');
+  const userCss = (fs.existsSync(userFile) ? fs.readFileSync(userFile, 'utf8') : '').replace(KNOWN_IMPORT, '');
+  const breakpoints = ownBreakpoints(userCss);
   const input = '@import "tailwindcss/theme.css";\n@import "tailwindcss/utilities.css";\n' +
-    (fs.existsSync(userCss) ? fs.readFileSync(userCss, 'utf8') : '');
+    fs.readFileSync(path.join(__dirname, '../headwind.css'), 'utf8') + userCss;
   const compiler = await compile(input, {
     base: root,
     loadStylesheet: async (id, base) => {
@@ -57,7 +73,20 @@ async function createGenerator(root) {
       }
     }
     if (!fresh) return last; // nothing new: skip the compiler completely
-    const { styles, skipped } = cssToStyles(compiler.build([...seen]));
+    const css = compiler.build([...seen]);
+    const { styles, skipped, themes } = cssToStyles(css);
+    // Keep only what each theme changes.
+    const changes = {};
+    for (const [name, vars] of Object.entries(themes)) {
+      const themed = cssToStyles(css, vars).styles;
+      changes[name] = Object.fromEntries(Object.entries(themed)
+        .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(styles[key])));
+    }
+    const extra = {
+      ...(Object.keys(breakpoints).length && { breakpoints }),
+      ...(Object.keys(changes).length && { themes: changes }),
+    };
+    if (Object.keys(extra).length) styles.$ = extra;
     const next = `module.exports = ${JSON.stringify(styles)};\n`;
     const prev = fs.existsSync(outFile) ? fs.readFileSync(outFile, 'utf8') : '';
     if (next !== prev) fs.writeFileSync(outFile, next); // avoid needless reloads

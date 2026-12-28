@@ -1,0 +1,55 @@
+/* Only for editor autocomplete: names the classes that Headwind builds in JavaScript. */
+@import "./headwind.css";
+@utility animate-enter { --headwind: 1; }
+@utility animate-sheet-up { --headwind: 1; }
+@utility animate-modal-in { --headwind: 1; }
+@utility animate-toast-in { --headwind: 1; }
+@utility animate-shimmer { --headwind: 1; }
+@utility animate-card-cascade { --headwind: 1; }
+@utility animate-like-burst { --headwind: 1; }
+@utility animate-save-pop { --headwind: 1; }
+@utility animate-tab-pill { --headwind: 1; }
+@utility animate-dot-stretch { --headwind: 1; }
+@utility animate-fab-item { --headwind: 1; }
+@utility animate-glow { --headwind: 1; }
+@utility animate-fade-in { --headwind: 1; }
+@utility animate-fade-up { --headwind: 1; }
+@utility animate-fade-down { --headwind: 1; }
+@utility animate-slide-in-left { --headwind: 1; }
+@utility animate-slide-in-right { --headwind: 1; }
+@utility animate-zoom-in { --headwind: 1; }
+@utility animate-pop { --headwind: 1; }
+@utility animate-flip-in { --headwind: 1; }
+@utility animate-blur-rise { --headwind: 1; }
+@utility animate-shake { --headwind: 1; }
+@utility animate-wiggle { --headwind: 1; }
+@utility animate-tada { --headwind: 1; }
+@utility animate-jelly { --headwind: 1; }
+@utility animate-spin { --headwind: 1; }
+@utility animate-pulse { --headwind: 1; }
+@utility animate-bounce { --headwind: 1; }
+@utility animate-float { --headwind: 1; }
+@utility animate-heartbeat { --headwind: 1; }
+@utility animate-ping { --headwind: 1; }
+@utility exit-fade { --headwind: 1; }
+@utility exit-fade-up { --headwind: 1; }
+@utility exit-fade-down { --headwind: 1; }
+@utility exit-zoom { --headwind: 1; }
+@utility exit-slide-left { --headwind: 1; }
+@utility exit-slide-right { --headwind: 1; }
+@utility exit-sheet-down { --headwind: 1; }
+@utility press { --headwind: 1; }
+@utility press-lift { --headwind: 1; }
+@utility press-zoom { --headwind: 1; }
+@utility ease-spring { --headwind: 1; }
+@utility ease-spring-bouncy { --headwind: 1; }
+@utility ease-spring-snappy { --headwind: 1; }
+@utility repeat-1 { --headwind: 1; }
+@utility repeat-2 { --headwind: 1; }
+@utility repeat-3 { --headwind: 1; }
+@utility repeat-infinite { --headwind: 1; }
+@utility group { --headwind: 1; }
+@custom-variant ios (&);
+@custom-variant android (&);
+@custom-variant web (&);
+@custom-variant native (&);

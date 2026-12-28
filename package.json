@@ -1,6 +1,6 @@
 {
   "name": "react-native-headwind",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Small, fast Tailwind v4 classes for React Native and Expo Go",
   "license": "MIT",
   "repository": {
@@ -16,20 +16,33 @@
   ],
   "exports": {
     ".": {
-      "types": "./types.d.ts"
+      "types": "./types.d.ts",
+      "default": "./src/index.js"
     },
     "./babel": "./src/babel.js",
     "./metro": "./src/metro.js",
     "./runtime": "./src/runtime.js",
-    "./animated": "./src/animated.js"
+    "./smart": "./src/smart.js",
+    "./safe": "./src/safe.js",
+    "./animated": "./src/animated.js",
+    "./motion": {
+      "types": "./motion.d.ts",
+      "default": "./src/motion.js"
+    },
+    "./editor.css": "./editor.css",
+    "./headwind.css": "./headwind.css"
   },
   "files": [
     "src",
-    "types.d.ts"
+    "headwind.css",
+    "editor.css",
+    "types.d.ts",
+    "motion.d.ts"
   ],
   "types": "types.d.ts",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "test:app": "sh test/app.sh"
   },
   "dependencies": {
     "culori": "^4.0.2",
@@ -40,7 +53,8 @@
     "react": ">=18",
     "react-native": ">=0.76",
     "react-native-reanimated": ">=4.0.0",
-    "react-native-worklets": "*"
+    "react-native-worklets": "*",
+    "react-native-safe-area-context": "*"
   },
   "devDependencies": {
     "@babel/core": "^7.28.0"
@@ -51,6 +65,12 @@
     },
     "react-native-worklets": {
       "optional": true
+    },
+    "react-native-safe-area-context": {
+      "optional": true
     }
+  },
+  "bin": {
+    "react-native-headwind": "src/cli.js"
   }
 }

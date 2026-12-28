@@ -6,5 +6,10 @@ declare module 'react' {
     contentContainerClassName?: string;
     /** Turn on animation classes when className cannot be read at build time, such as className={props.className}. */
     animated?: boolean;
+    /** The same for focus:, disabled:, group-*, truncate, line-clamp-*, divide-* and placeholder-* classes. */
+    smart?: boolean;
   }
 }
+/** Switch to a `.theme-*` block from global.css. `null` goes back to the normal colors. */
+export function setTheme(name: string | null): void;
+export function useTheme(): string | null;
