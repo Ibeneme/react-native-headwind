@@ -1,636 +1,290 @@
 # Headwind
 
-Use Tailwind v4 classes in React Native. Works in **Expo Go** and in **plain React Native** apps, with no native code to install.
+**Style your phone app with short, simple words.**
 
-```tsx
-<View className="flex-1 items-center justify-center bg-white dark:bg-black">
-  <Text className="text-2xl font-bold text-blue-500">Hello</Text>
-</View>
+You write this:
+
+```jsx
+<Text className="text-2xl font-bold text-blue-500">Hello</Text>
 ```
 
-- [Install with Expo / Expo Go](#install-with-expo--expo-go)
-- [Install with plain React Native](#install-with-plain-react-native)
-- [TypeScript](#typescript)
-- [How to use it](#how-to-use-it)
-- [Animations](#animations)
-- [States, themes and more](#states-themes-and-more)
-- [Selectors, grid and containers](#selectors-grid-and-containers)
-- [What works and what doesn't](#what-works-and-what-doesnt)
-- [Speed](#speed)
-- [Something isn't working](#something-isnt-working)
-- [How it works](#how-it-works)
+and your app shows a **big**, **bold**, **blue** "Hello". That's all Headwind does: it turns words like `font-bold` into the look of your app.
 
-> Early release. Needs React Native 0.76 or newer (Expo SDK 52 or newer) and Node 20 or newer.
+The words come from [Tailwind CSS](https://tailwindcss.com), a popular way to style websites. Headwind makes them work in phone apps built with [React Native](https://reactnative.dev).
 
-## Install with Expo / Expo Go
+**Which part is for you?**
 
-**1. Create an app.** Skip this if you already have one.
+- **I have never made an app:** start at [Make your first app](#make-your-first-app). Nothing is assumed.
+- **I already have an app:** go to [Add it to an app you already have](#add-it-to-an-app-you-already-have).
+- **I know Tailwind and want every detail:** read the [full guide](docs/guide.md).
+
+## Words you will see
+
+| Word | What it means |
+| --- | --- |
+| **React Native** | A tool for making iPhone and Android apps with one set of code |
+| **Expo** | A helper that makes React Native much easier to start with |
+| **Expo Go** | A free phone app that shows your own app on your phone while you build it |
+| **Terminal** | A window on your computer where you type commands instead of clicking |
+| **Class** | One of the style words, such as `font-bold` |
+| **Install** | Download something so your app can use it |
+
+## Make your first app
+
+You need a computer, a phone, and both on the **same Wi-Fi**.
+
+### Step 1: Get three free things
+
+1. **Node.js** on your computer. It runs the commands below. Download the version marked **LTS** from [nodejs.org](https://nodejs.org) and install it like any other program.
+2. **A code editor** on your computer, to change your app's files. [Visual Studio Code](https://code.visualstudio.com) is a good choice.
+3. **Expo Go** on your phone, from the App Store or Google Play.
+
+### Step 2: Open the terminal
+
+- **Mac:** press `Cmd` + `Space`, type `Terminal`, press Enter.
+- **Windows:** press the Windows key, type `Command Prompt`, press Enter.
+
+To run a command, copy it, paste it into the terminal, and press Enter. Wait until it finishes before you run the next one. If it asks `Ok to proceed? (y)`, type `y` and press Enter.
+
+### Step 3: Create your app
+
+This makes a new folder called `my-app` with a small, empty app in it:
 
 ```bash
-npx create-expo-app@latest my-app --template blank-typescript
+npx create-expo-app@latest my-app --template blank
+```
+
+Now go into that folder. Every command after this must be run from there:
+
+```bash
 cd my-app
 ```
 
-**2. Install Headwind.**
+### Step 4: Add Headwind
+
+Run these three commands, one at a time.
+
+Install Headwind:
 
 ```bash
 npm install react-native-headwind
+```
+
+Install a small part that Expo needs for it:
+
+```bash
 npx expo install babel-preset-expo
 ```
 
-**Quick setup.** This does the config steps below for you. It never overwrites a file you changed; it prints what to add instead.
+Let Headwind set itself up:
 
 ```bash
 npx react-native-headwind init
 ```
 
-Then go to step 5, or do it by hand:
+The last one creates a few settings files. You don't have to open them.
 
-**3. Create `babel.config.js`** in the main folder of your app, next to `package.json`. If you already have one, just add the `plugins` line.
+You may see yellow warnings, or advice to run `npm audit fix --force`. You can ignore both. Don't run that command: it can break your app.
 
-```js
-module.exports = (api) => {
-  api.cache(true);
-  return {
-    presets: ['babel-preset-expo'],
-    plugins: ['react-native-headwind/babel'],
-  };
-};
-```
+### Step 5: Write something
 
-**4. Create `metro.config.js`** in the same folder.
+Open the `my-app` folder in your code editor (in Visual Studio Code: **File → Open Folder**). Open the file **`App.js`**, delete everything in it, paste this, and save:
 
-```js
-const { getDefaultConfig } = require('expo/metro-config');
-const { withHeadwind } = require('react-native-headwind/metro');
-
-module.exports = withHeadwind(getDefaultConfig(__dirname));
-```
-
-**5. Turn on dark mode** (optional). In `app.json`, inside `"expo"`, set:
-
-```json
-"userInterfaceStyle": "automatic"
-```
-
-**6. Ignore the generated file.** Add this line to `.gitignore`:
-
-```
-headwind.generated.js
-```
-
-**7. Start the app** and scan the QR code with Expo Go.
-
-```bash
-npx expo start --clear
-```
-
-Now [try your first component](#how-to-use-it). Using TypeScript? Do the [TypeScript step](#typescript) too.
-
-## Install with plain React Native
-
-**1. Create an app.** Skip this if you already have one.
-
-```bash
-npx @react-native-community/cli@latest init MyApp
-cd MyApp
-```
-
-**2. Install Headwind.** There are no pods to install and nothing to link.
-
-```bash
-npm install react-native-headwind
-```
-
-**Quick setup.** This does the config steps below for you. It never overwrites a file you changed; it prints what to add instead.
-
-```bash
-npx react-native-headwind init
-```
-
-Then go to step 6, or do it by hand:
-
-**3. Add the plugin to `babel.config.js`.**
-
-```js
-module.exports = {
-  presets: ['module:@react-native/babel-preset'],
-  plugins: ['react-native-headwind/babel'],
-};
-```
-
-**4. Wrap your config in `metro.config.js`.**
-
-```js
-const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
-const { withHeadwind } = require('react-native-headwind/metro');
-
-const config = {};
-
-module.exports = withHeadwind(mergeConfig(getDefaultConfig(__dirname), config));
-```
-
-**5. Ignore the generated file.** Add `headwind.generated.js` to `.gitignore`.
-
-**6. Start the app.** Clear the cache the first time.
-
-```bash
-npx react-native start --reset-cache
-```
-
-Then, in a second terminal, run one of these:
-
-```bash
-npx react-native run-ios
-npx react-native run-android
-```
-
-## TypeScript
-
-Put this on the first line of `App.tsx`, or in any `.ts` file in your project:
-
-```ts
-/// <reference types="react-native-headwind" />
-```
-
-Your editor will now accept `className`. It accepts it on every component, including ones Headwind doesn't style. When a component from a library may ignore `className`, Metro prints a warning.
-
-## How to use it
-
-**A first component**
-
-```tsx
-import { Text, View } from 'react-native';
+```jsx
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
 export default function App() {
+  const [count, setCount] = useState(0);
+
   return (
-    <View className="flex-1 items-center justify-center bg-white dark:bg-black">
-      <Text className="text-2xl font-bold text-blue-500">It works!</Text>
+    <View className="flex-1 items-center justify-center gap-6 bg-white p-6">
+      <Text className="text-3xl font-bold text-blue-600">My first app</Text>
+      <Text className="text-lg text-gray-500">Taps: {count}</Text>
+
+      <Pressable
+        className="rounded-full bg-blue-600 px-8 py-4 active:bg-blue-800"
+        onPress={() => setCount(count + 1)}
+      >
+        <Text className="text-lg font-bold text-white">Tap me</Text>
+      </Pressable>
     </View>
   );
 }
 ```
 
-**Dark mode, platform and screen size.** Put a prefix before the class. Prefixes can be combined, as in `dark:md:p-8`.
+### Step 6: See it on your phone
 
-| Prefix | Applies when |
+```bash
+npx expo start --clear
+```
+
+A square code (a QR code) appears in the terminal.
+
+- **iPhone:** open the **Camera** app, point it at the code, and tap the link.
+- **Android:** open **Expo Go** and tap **Scan QR code**.
+
+The first time, Expo Go may show a menu over your app. Close it with the **X**.
+
+You should see this (here after one tap):
+
+<img src="https://raw.githubusercontent.com/Ibeneme/react-native-headwind/main/docs/first-app.png" alt="A white screen with the blue title My first app, the text Taps: 1, and a round blue button that says Tap me" width="320">
+
+**You made an app.** Now change `text-blue-600` to `text-red-600` in `App.js` and save. Your phone updates by itself.
+
+To stop, press `Ctrl` + `C` in the terminal. To start again another day, open the terminal, run `cd my-app`, then `npx expo start`.
+
+## How to read the code
+
+Your app is made of building blocks. These are the main ones:
+
+| Block | What it is |
 | --- | --- |
-| `dark:` | the phone is in dark mode |
-| `ios:` `android:` | the app runs on that platform |
-| `sm:` `md:` `lg:` `xl:` `2xl:` | the screen is at least 640, 768, 1024, 1280 or 1536 wide |
-| `web:` `native:` | the app runs in a browser, or on a phone |
-| `max-sm:` … `max-2xl:` | the screen is narrower than that size |
-| `landscape:` `portrait:` | the screen is wide or tall |
-| `active:` | the button is being pressed (`Pressable` only) |
-| `focus:` | the input or button has focus |
-| `disabled:` `enabled:` | the element has `disabled` (or `editable={false}`), or not |
-| `hover:` | a mouse or trackpad is over the element |
-| `group-active:` `group-focus:` `group-hover:` `group-disabled:` | the nearest parent with the class `group` is in that state |
+| `<View>` | A box that holds other things |
+| `<Text>` | Words on the screen. All words must be inside one |
+| `<Pressable>` | Something you can tap, such as a button |
+| `<Image>` | A picture |
+| `<TextInput>` | A field to type in |
 
-More are in [Selectors, grid and containers](#selectors-grid-and-containers).
+You style a block by writing classes in its `className`, with a space between them:
 
-```tsx
-<Pressable className="rounded-lg bg-blue-500 p-4 active:scale-95 active:bg-blue-700">
-  <Text className="text-center font-bold text-white">Press me</Text>
-</Pressable>
+```jsx
+<View className="rounded-xl bg-yellow-200 p-4">
 ```
 
-**Classes that change.** Always write the full class name.
+Read it as: a box with **round corners**, a **light yellow background**, and some **space inside**.
 
-```tsx
-<Text className={error ? 'text-red-500' : 'text-green-500'} />  // works
-<Text className={`text-${color}-500`} />                        // does not work
-```
+## Style words to try
 
-**Mixing with `style`.** You can use both. `style` wins.
+You don't have to learn them by heart. Come back here and copy what you need.
 
-```tsx
-<View className="p-4" style={{ marginTop: insets.top }} />
-```
+**Text**
 
-**Lists and scroll views.** Use `contentContainerClassName` for the inner container.
+| Write | Result |
+| --- | --- |
+| `text-sm` `text-lg` `text-3xl` | small, large, very large |
+| `font-bold` | thick letters |
+| `text-center` | in the middle |
+| `text-red-500` | red letters |
 
-```tsx
-<ScrollView className="flex-1" contentContainerClassName="gap-4 p-4" />
-```
+**Colors.** Use `text-` for letters, `bg-` for the background and `border-` for the edge. Then a color, then a number from `50` (very light) to `950` (very dark): `bg-green-100`, `bg-green-500`, `bg-green-900`. You can use `red` `orange` `yellow` `green` `blue` `purple` `pink` `gray` and more, plus `black` and `white` without a number.
 
-**Your own colors and fonts.** Create `global.css` next to `package.json`. You don't import it anywhere, and `@import "tailwindcss"` is only there for [editor autocomplete](#editor-autocomplete).
+**Space and size.** A bigger number means more. One step is 4 points, so `p-4` is 16.
 
-```css
-@theme {
-  --color-brand: #7c3aed;
-  --font-display: "Inter_700Bold";
-}
-```
+| Write | Result |
+| --- | --- |
+| `p-4` | space **inside** the box, on all sides |
+| `m-4` | space **outside** the box, on all sides |
+| `px-4` `py-4` | only left and right, or only top and bottom |
+| `w-20` `h-20` | how wide, how tall |
+| `w-full` | as wide as possible |
 
-Then use `bg-brand`, `text-brand/50` or `font-display`. Load the font in your app first, for example with `expo-font`.
+**Shape**
 
-## Animations
+| Write | Result |
+| --- | --- |
+| `rounded-lg` `rounded-full` | round corners, completely round |
+| `border` | a thin line around it |
+| `shadow-lg` | a shadow under it |
+| `opacity-50` | half see-through |
 
-```tsx
-<View className="animate-fade-up delay-200" />
-<Pressable className="press rounded-full bg-blue-500 px-6 py-3" />
-```
+**Placing things**
 
-Animations are optional and run on [Reanimated 4](https://docs.swmansion.com/react-native-reanimated/). If your app uses no animation classes, you don't need it.
+| Write | Result |
+| --- | --- |
+| `flex-row` | next to each other instead of below each other |
+| `gap-4` | space between them |
+| `items-center` `justify-center` | in the middle |
+| `flex-1` | fills the space that is left |
 
-**Expo / Expo Go**
+## Make it react
+
+Put a word and a `:` in front of a class to say **when** it should count:
+
+| Write | Works when |
+| --- | --- |
+| `active:bg-blue-800` | your finger is on the button |
+| `dark:bg-black` | the phone is in dark mode |
+| `ios:pt-4` `android:pt-2` | the app runs on an iPhone, or on Android |
+
+For dark mode, open the file `app.json`, change `"userInterfaceStyle": "light"` to `"userInterfaceStyle": "automatic"`, and start the app again.
+
+## Make it move
+
+Animations need two more parts. Install them once:
 
 ```bash
 npx expo install react-native-reanimated react-native-worklets
 ```
 
-**Plain React Native**
+Then start with `npx expo start --clear`, and add one of these to any `className`:
+
+| Write | What happens |
+| --- | --- |
+| `animate-enter` | it fades in and rises softly |
+| `animate-pop` | it pops in |
+| `animate-shake` | it shakes, for example after a wrong password |
+| `animate-pulse` | it slowly blinks, for "loading" |
+| `press` | a `<Pressable>` gets a little smaller while you hold it |
+
+```jsx
+<Text className="animate-enter text-3xl font-bold text-blue-600">My first app</Text>
+```
+
+There are more than 40 of them in the [full guide](docs/guide.md#animations).
+
+## Something went wrong?
+
+Try this first, because it fixes most problems: press `Ctrl` + `C` in the terminal, then run
 
 ```bash
-npm install react-native-reanimated react-native-worklets
+npx expo start --clear
 ```
 
-Then add `'react-native-worklets/plugin'` as the **last** plugin in `babel.config.js`, run `npx pod-install`, and rebuild the app. Reanimated 4 needs React Native's New Architecture. Expo does all of this for you.
-
-Restart with a cleared cache after installing.
-
-### Main classes
-
-| Class | What it does | Time |
-| --- | --- | --- |
-| `animate-enter` | Fades in, rises a little and settles. The best default | 450ms |
-| `animate-sheet-up` | Bottom sheet slides up by its own height | 420ms |
-| `animate-modal-in` | Dialog fades and scales in | 280ms |
-| `animate-toast-in` | Small message drops in from the top | 350ms |
-| `animate-shimmer` | Soft light crosses a loading placeholder (`View` or `Pressable`) | 1400ms, loops |
-| `press` | Shrinks and dims slightly while held (`Pressable`) | 120ms |
-| `press-lift` | Rises with a deeper shadow while held (`Pressable`) | 140ms |
-
-### Feed and card classes
-
-| Class | What it does | Time |
-| --- | --- | --- |
-| `animate-card-cascade` | Card rises, fades and scales in. Add a delay per card | 550ms |
-| `press-zoom` | Photo card shrinks while held, then releases softly (`Pressable`) | 120ms |
-| `animate-like-burst` | Icon pops with a ring behind it (`View` or `Pressable` around the icon) | 480ms |
-| `animate-save-pop` | Button squashes, then springs back | 420ms |
-| `animate-tab-pill` | Slides when its `transform`, `left` or `width` changes | 320ms |
-| `animate-dot-stretch` | Page dot stretches when its width changes, for example `w-2` to `w-6` | 260ms |
-| `animate-fab-item` | Floating menu button rises in. Add a delay per button | 320ms |
-| `animate-glow` | Shadow pulses in the element's own background color | 2400ms, loops |
-
-### More presets
-
-| Group | Classes |
+| What you see | What to do |
 | --- | --- |
-| Entrances, 500ms, play once | `animate-fade-in` `animate-fade-up` `animate-fade-down` `animate-slide-in-left` `animate-slide-in-right` `animate-zoom-in` `animate-pop` `animate-flip-in` `animate-blur-rise` (no real blur) |
-| Attention, play once | `animate-shake` `animate-wiggle` `animate-tada` `animate-jelly` |
-| Loops | `animate-spin` `animate-pulse` `animate-bounce` `animate-float` `animate-heartbeat` `animate-ping` |
-| Off | `animate-none` |
+| `command not found: npx`, or `'npx' is not recognized` | Install [Node.js](https://nodejs.org), then close the terminal and open it again |
+| `no package.json here` | You are in the wrong folder. Run `cd my-app` first |
+| The phone can't connect | Put the phone and the computer on the same Wi-Fi. If that doesn't help, run `npx expo start --tunnel` |
+| Expo Go says the project is incompatible | Update Expo Go in the App Store or Google Play |
+| The app shows, but without any style | Run `npx react-native-headwind init` again, then the command above |
+| One class does nothing | Check the spelling. The terminal prints `[headwind] no style for "..."` for words it doesn't know |
+| `Text strings must be rendered within a <Text> component` | Put those words inside `<Text>` and `</Text>` |
 
-### Change the timing
+More fixes are in the [full guide](docs/guide.md#something-isnt-working). Still stuck? [Ask a question](https://github.com/Ibeneme/react-native-headwind/issues). Copy the error message into it, and say whether you have an iPhone or Android phone.
 
-These win over a preset in whatever order you write them.
+## Add it to an app you already have
 
-| Class | Example |
-| --- | --- |
-| `duration-*` | `duration-300` `duration-[1.5s]` |
-| `delay-*` | `delay-200` `delay-[50ms]` |
-| `ease-*` | `ease-linear` `ease-in` `ease-out` `ease-in-out` |
-| `repeat-*` | `repeat-1` `repeat-3` `repeat-infinite` |
-
-### Animate changes
-
-A transition class animates a style when it changes, instead of jumping.
-
-| Class | Animates |
-| --- | --- |
-| `transition` | colors, opacity, shadow and transform |
-| `transition-colors` `transition-opacity` `transition-shadow` `transition-transform` | only that |
-| `transition-all` `transition-none` | everything, or nothing |
-
-```tsx
-<Pressable className="transition active:scale-95 active:bg-blue-700" />
-<View className={`transition-transform duration-300 ${open ? 'rotate-45' : 'rotate-0'}`} />
-```
-
-### Recipes
-
-**Staggered list.** Each row waits 60ms longer, and rows after the eighth don't wait any longer.
-
-```tsx
-{items.map((item, index) => (
-  <View key={item.id} className="animate-enter" style={{ animationDelay: Math.min(index, 7) * 60 }} />
-))}
-```
-
-**Loading placeholder**
-
-```tsx
-<View className="animate-shimmer h-24 rounded-2xl bg-slate-200 dark:bg-slate-800" />
-```
-
-**Like button.** The burst plays each time the class is added.
-
-```tsx
-<Pressable className={liked ? 'animate-like-burst' : ''} onPress={() => setLiked(!liked)}>
-  <Text className="text-2xl text-rose-500">♥</Text>
-</Pressable>
-```
-
-**Sliding tab pill.** Put it before the tabs so it sits behind them.
-
-```tsx
-<View className="animate-tab-pill absolute h-10 rounded-full bg-black"
-  style={{ width: tabWidth, transform: [{ translateX: active * tabWidth }] }} />
-```
-
-**Play an entrance again.** Change the element's `key`.
-
-There are two full screens to copy from: [AnimationsDemo.js](example/AnimationsDemo.js) and [FeedDemo.js](example/FeedDemo.js).
-
-### When `className` comes from a prop
-
-This works by itself, also for state classes such as `focus:` and `truncate`:
-
-```tsx
-const Card = ({ className }) => <View className={className} />;
-
-<Card className="animate-enter p-4" />
-```
-
-An element that gets its first animation class later is created again once, so its own state starts over.
-
-### Good to know
-
-- **Reduce motion:** when the phone has it on, animations and transitions are skipped, loops don't run, and `press` only dims.
-- One element plays one `animate-*` class at a time. The last one wins.
-- While it plays, an animation that moves an element replaces its own `rotate-*`, `scale-*` or `translate-*`. Put those on a parent.
-- React Native's own `Animated.View` can't play these. Use a plain `View`.
-
-## States, themes and more
-
-[example/MoreDemo.js](example/MoreDemo.js) shows everything in this section.
-
-### Style a child when its parent is pressed
-
-```tsx
-<Pressable disabled={busy} className="group rounded-full bg-blue-500 p-4 disabled:bg-gray-300">
-  <Text className="text-white group-active:text-yellow-200 group-disabled:text-gray-500">Save</Text>
-</Pressable>
-```
-
-### Cut long text
-
-`truncate` keeps one line. `line-clamp-3` keeps three.
-
-### Screen sizes and safe areas
-
-`w-screen`, `h-screen`, `h-[40vh]` and `w-[50vw]` follow rotation and window size.
-
-`pt-safe`, `pb-safe`, `px-safe`, `p-safe`, `mt-safe`, `top-safe`, `bottom-safe` and the others keep content clear of the notch and home bar. They need one more package, and `<SafeAreaProvider>` around your app (Expo Router already has it):
+**Expo**
 
 ```bash
-npx expo install react-native-safe-area-context
+npm install react-native-headwind
+npx expo install babel-preset-expo
+npx react-native-headwind init
+npx expo start --clear
 ```
 
-### Gradients
+**React Native without Expo**
 
-```tsx
-<View className="bg-linear-to-r from-violet-600 via-fuchsia-500 to-orange-400" />
-<View className="bg-radial from-yellow-200 to-rose-500" />
+```bash
+npm install react-native-headwind
+npx react-native-headwind init
+npx react-native start --reset-cache
 ```
 
-`bg-linear-45` sets an angle, and `from-10%` moves a color. Gradients need the New Architecture, which Expo Go uses. React Native still calls them experimental in older versions.
+`init` never overwrites a file you changed. If it prints a line that starts with `CHANGE`, do what that line says.
 
-### Several color themes
+You need React Native 0.76 or newer (Expo SDK 52 or newer) and Node 20 or newer. The [full guide](docs/guide.md) shows the same steps by hand, and TypeScript.
 
-Add blocks named `.theme-` to `global.css`:
+## Learn more
 
-```css
-@theme { --color-brand: #7c3aed; }
-.theme-ocean { --color-brand: #0284c7; }
-```
+- [Full guide](docs/guide.md): every class, themes, animations, grid and limits
+- [Example screens](example) you can copy from
+- [How fast it is](docs/guide.md#speed) next to NativeWind and Uniwind
+- [Help improve Headwind](CONTRIBUTING.md)
 
-Restart Metro after you add the first theme. Now `bg-brand` changes when you switch:
-
-```tsx
-import { setTheme, useTheme } from 'react-native-headwind';
-
-setTheme('ocean'); // setTheme(null) goes back
-```
-
-Headwind does not remember the choice when the app closes. Save it yourself and call `setTheme` at start. A colored shadow with opacity, such as `shadow-brand/50`, keeps its first color.
-
-### Change a color while the app runs
-
-For colors you only know later, such as a customer's brand color:
-
-```tsx
-import { setVars } from 'react-native-headwind';
-
-setVars({ '--color-brand': '#0f766e' }); // setVars(null) goes back
-```
-
-It works for colors in your own `@theme`, and changes them in the whole app. Restart Metro after you use `setVars` for the first time.
-
-### Your own breakpoints and animations
-
-```css
-@theme {
-  --breakpoint-tablet: 700px;
-  --animate-wobble: wobble 1s ease-in-out infinite;
-  @keyframes wobble { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
-}
-```
-
-Use them as `tablet:p-8`, `max-tablet:hidden` and `animate-wobble`. In a keyframe, always list the same transforms in the same order.
-
-### Leave with an animation
-
-These play when the element is removed. They need [Reanimated](#animations). `duration-*` changes their speed.
-
-`exit-fade` `exit-fade-up` `exit-fade-down` `exit-zoom` `exit-slide-left` `exit-slide-right` `exit-sheet-down`
-
-```tsx
-{open && <View className="animate-sheet-up exit-sheet-down" />}
-```
-
-The element itself must be removed. If a parent such as `Modal` disappears, there is no time to animate.
-
-### Springs
-
-Add `ease-spring`, `ease-spring-snappy` (less bounce) or `ease-spring-bouncy` (more) to any animation or transition.
-
-### Counting, scrolling and swiping
-
-```tsx
-import { CountUp, MotionScroll, ScrollEffect, Swipe } from 'react-native-headwind/motion';
-
-<CountUp to={1250} format={(n) => `$${Math.round(n)}`} className="text-4xl font-bold" />
-
-<MotionScroll>
-  <ScrollEffect effect="parallax"><Header /></ScrollEffect>
-  <ScrollEffect effect="reveal"><Card /></ScrollEffect>
-</MotionScroll>
-
-<Swipe directions={['left', 'right']} onSwipe={() => remove(id)} className="rounded-xl bg-white p-4" />
-```
-
-| Component | Props |
-| --- | --- |
-| `CountUp` | `to`, `from`, `duration`, `format` |
-| `ScrollEffect` | `effect`: `parallax`, `fade`, `shrink` or `reveal`. Must be directly inside `MotionScroll`. Give what comes after a `parallax` header a background, such as `bg-white`, so it covers the header |
-| `Swipe` | `directions` (`left` `right` `up` `down`), `onSwipe(direction)`, `distance`. Give people a button too: not everyone can swipe |
-
-They need [Reanimated](#animations), and follow the phone's reduce motion setting.
-
-### Icons, images and other libraries
-
-`className` works on icons from `@expo/vector-icons`, `react-native-vector-icons` and `lucide-react-native` (`text-red-500` sets the color, `size-6` the size), on `Image` from `expo-image`, on `FlashList`, and on the lists and inputs from `react-native-gesture-handler`.
-
-For any other component that accepts `style`, name it in `babel.config.js`:
-
-```js
-plugins: [['react-native-headwind/babel', { components: { 'some-library': ['Card'] } }]],
-```
-
-### Monorepos
-
-Classes in your workspace packages are found by themselves. For another folder, name it in `global.css`:
-
-```css
-@source "../../packages/ui";
-```
-
-### Editor autocomplete
-
-Install the **Tailwind CSS IntelliSense** extension in VS Code. `init` sets it up. By hand, put this at the top of `global.css`:
-
-```css
-@import "tailwindcss";
-@import "react-native-headwind/editor.css";
-```
-
-and this in `.vscode/settings.json`:
-
-```json
-{
-  "tailwindCSS.experimental.configFile": "global.css",
-  "tailwindCSS.classAttributes": ["className", "contentContainerClassName"]
-}
-```
-
-## Selectors, grid and containers
-
-[example/SelectorsDemo.js](example/SelectorsDemo.js) shows everything in this section.
-
-```tsx
-{/* first, last, odd, even, only */}
-{names.map((name) => <Text key={name} className="p-3 odd:bg-slate-100 last:rounded-b-xl">{name}</Text>)}
-
-{/* a label that follows the input before it */}
-<TextInput className="peer border focus:border-blue-500" />
-<Text className="text-slate-400 peer-focus:text-blue-500">Name</Text>
-
-{/* named groups, for a group inside a group */}
-<Pressable className="group/card"><Text className="group-active/card:text-blue-500">Open</Text></Pressable>
-
-{/* grid with equal columns */}
-<View className="grid grid-cols-3 gap-4"><Card className="col-span-2" /><Card /></View>
-
-{/* follows the width of the parent, not of the screen */}
-<View className="@container"><Text className="text-sm @md:text-lg">Hello</Text></View>
-
-{/* extra views, and all children */}
-<View className="before:size-2 before:rounded-full before:bg-red-500 after:content-['new']" />
-<View className="flex-row gap-2 *:rounded-full *:p-2" />
-```
-
-| Class | Limits |
-| --- | --- |
-| `first:` `last:` `odd:` `even:` `only:` `peer-*` | The elements must be written next to each other in the same file. Not inside `FlatList`, where you have `index` |
-| `peer-active:` `peer-focus:` `peer-hover:` `peer-disabled:` | Unlike on the web, the peer may also come after the element |
-| `grid` | Only `grid-cols-*`, `col-span-*` and `gap-*`. No rows, and no columns of different sizes |
-| `@container` | Its children get their style after the first layout |
-
-When two states set the same thing, the later one wins: `group-*` and `peer-*`, `first:` and others, `odd:` and `even:`, `hover:`, `focus:`, `active:`, `disabled:`, then screen sizes.
-
-## What works and what doesn't
-
-**Components**
-
-- From `react-native`: `View`, `Text`, `TextInput`, `Pressable`, `ScrollView`, `Image`, `ImageBackground`, `KeyboardAvoidingView`, `TouchableOpacity`, `FlatList`, `SectionList`
-- `Animated.View` and the other `Animated.` versions of those, from `react-native` or `react-native-reanimated`
-- `SafeAreaView` from `react-native-safe-area-context`
-
-- `Image` from `expo-image`, icons, and [other libraries](#icons-images-and-other-libraries)
-- iOS, Android and web (with `react-native-web`)
-
-On your own components, `className` is passed through as a normal prop.
-
-**Classes**
-
-| Group | Examples |
-| --- | --- |
-| Layout | `flex-1` `flex-row` `items-center` `justify-between` `gap-4` `hidden` `absolute` `inset-0` `z-10` |
-| Size and spacing | `w-full` `h-12` `size-10` `max-w-md` `p-4` `mx-auto` `ps-2` `-mt-2` `w-1/2` `w-[50%]` |
-| Text | `text-lg` `font-bold` `italic` `underline` `uppercase` `text-center` `leading-6` `tracking-wide` |
-| Color | `bg-blue-500` `text-white/70` `bg-[#123456]` `opacity-50` |
-| Borders and shadows | `border` `border-t` `border-l-red-500` `border-dashed` `rounded-xl` `rounded-t-lg` `shadow-md` |
-| Transforms | `rotate-45` `scale-95` `translate-x-2` `-translate-y-1/2` `skew-x-6` |
-| Between children | `space-y-4` `space-x-2` `divide-y` `divide-gray-200` |
-| Effects | `bg-linear-to-r` `shadow-red-500/50` `outline-2` `blur-sm` `brightness-50` `mix-blend-multiply` |
-| Numbers and inputs | `tabular-nums` `placeholder-gray-400` `tint-red-500` `origin-top-left` |
-| Other | `object-cover` `aspect-video` `pointer-events-none` `select-none` |
-
-**Not supported**
-
-| Instead of | Use |
-| --- | --- |
-| `[&>text]:p-4` and other free selectors | `*:p-4`, or a class on the child |
-| `grid-rows-*` `row-span-*` `grid-cols-[1fr_2fr]` | `flex-row` with `flex-1` and `flex-2` |
-| negative `space-x-*` | negative margins |
-
-`space-*` works like `gap-*`, so use one or the other. Filters depend on the phone. iOS shows only `brightness-*`, and Headwind warns about the others while you develop. `blur-*` needs Android 12 or newer.
-
-In development, a class Headwind doesn't know prints `[headwind] no style for "..."` in the console.
-
-## Something isn't working
-
-| Problem | Fix |
-| --- | --- |
-| No styles at all | Check both config files, then restart with `npx expo start --clear` or `npx react-native start --reset-cache` |
-| `Cannot find module 'babel-preset-expo'` | Run `npx expo install babel-preset-expo` |
-| `Unable to resolve "headwind-styles"` | `metro.config.js` is missing `withHeadwind(...)` |
-| `dark:` does nothing in Expo | Set `"userInterfaceStyle": "automatic"` in `app.json` |
-| `setTheme` or `setVars` changes only some colors | Restart Metro with an empty cache |
-| `pt-safe` does nothing, or `Unable to resolve "react-native-safe-area-context"` | Do the [safe area step](#screen-sizes-and-safe-areas) |
-| An animation class does nothing | Check that [Reanimated 4](#animations) is installed, then restart Metro |
-| `Unable to resolve "react-native-reanimated"` | Do the [animation install step](#animations) |
-| TypeScript says `className` does not exist | Do the [TypeScript step](#typescript) |
-| `dynamic className must be inside a component` | Classes with `dark:`, `active:` or a screen size must be used inside a component function |
-| A class in a brand-new top-level folder is ignored | Restart the dev server |
-
-## Speed
-
-Time to show a list of 400 rows (2,000 elements), in milliseconds. Lower is better.
-
-| Classes | Headwind | Uniwind 1.14.1 | NativeWind 4.2.7 |
-| --- | --- | --- | --- |
-| Written on the element | 103 | 164 | 277 |
-| With `dark:` | 112 | 171 | 274 |
-| Passed in as a prop | 184 | 165 | 293 |
-| Plain `StyleSheet`, same app | 105 | 162 | 221 |
-
-Uniwind is a little faster when classes come from a prop. The middle of 3 runs per library with [benchmark/Bench.js](benchmark/Bench.js), measured on an Android emulator with Expo SDK 54, React Native 0.81 and a production bundle in Expo Go. Real phones give other numbers. Uniwind Pro was not tested.
-
-## How it works
-
-1. **Metro** scans your code for class names. Tailwind compiles them and Headwind saves them as React Native styles in `headwind.generated.js`.
-2. **Babel** rewrites `className="p-4"` to `style={...}`. Classes that never change are looked up once, when the file loads.
-3. **At runtime**, classes such as `dark:p-4` update only when dark mode or the screen size group changes.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+Headwind is new, so you may find mistakes. Please [report them](https://github.com/Ibeneme/react-native-headwind/issues).
 
 ## License
 
-MIT
+[MIT](LICENSE): free to use, also in apps you sell.
