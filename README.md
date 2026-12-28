@@ -20,7 +20,7 @@ The words come from [Tailwind CSS](https://tailwindcss.com), a popular way to st
 
 - **I have never made an app:** start at [Make your first app](#make-your-first-app). Nothing is assumed.
 - **I already have an app:** go to [Add it to an app you already have](#add-it-to-an-app-you-already-have).
-- **I know Tailwind and want every detail:** read the [full guide](docs/guide.md).
+- **I know Tailwind and want every detail:** read the [documentation](docs/README.md).
 
 ## Words you will see
 
@@ -255,7 +255,7 @@ npx expo start --clear
 | One class does nothing | Check the spelling. The terminal prints `[headwind] no style for "..."` for words it doesn't know |
 | `Text strings must be rendered within a <Text> component` | Put those words inside `<Text>` and `</Text>` |
 
-More fixes are in the [full guide](docs/guide.md#something-isnt-working). Still stuck? [Ask a question](https://github.com/Ibeneme/react-native-headwind/issues). Copy the error message into it, and say whether you have an iPhone or Android phone.
+More fixes are on the [installation page](docs/installation.md#something-went-wrong). Still stuck? [Ask a question](https://github.com/Ibeneme/react-native-headwind/issues). Copy the error message into it, and say whether you have an iPhone or Android phone.
 
 ## Add it to an app you already have
 
@@ -278,10 +278,11 @@ npx react-native start --reset-cache
 
 `init` never overwrites a file you changed. If it prints a line that starts with `CHANGE`, do what that line says.
 
-You need React Native 0.76 or newer (Expo SDK 52 or newer) and Node 20 or newer. The [full guide](docs/guide.md) shows the same steps by hand, and TypeScript.
+You need React Native 0.76 or newer (Expo SDK 52 or newer) and Node 20 or newer. The [installation page](docs/installation.md) has every detail: setting up by hand, TypeScript, monorepos, updating and removing.
 
 ## Learn more
 
+- [Installation](docs/installation.md): every way to install, update and fix it
 - [Full guide](docs/guide.md): every class, themes, animations, grid and limits
 - [Example screens](example) you can copy from
 - [How fast it is](docs/guide.md#speed) next to NativeWind and Uniwind

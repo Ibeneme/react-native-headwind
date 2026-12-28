@@ -2,9 +2,7 @@
 
 Everything Headwind can do. New to coding? Start with the [README](../README.md), which explains each step.
 
-- [Install with Expo / Expo Go](#install-with-expo--expo-go)
-- [Install with plain React Native](#install-with-plain-react-native)
-- [TypeScript](#typescript)
+- [Installation](installation.md)
 - [How to use it](#how-to-use-it)
 - [Animations](#animations)
 - [States, themes and more](#states-themes-and-more)
@@ -15,139 +13,6 @@ Everything Headwind can do. New to coding? Start with the [README](../README.md)
 - [How it works](#how-it-works)
 
 > Early release. Needs React Native 0.76 or newer (Expo SDK 52 or newer) and Node 20 or newer.
-
-## Install with Expo / Expo Go
-
-**1. Create an app.** Skip this if you already have one.
-
-```bash
-npx create-expo-app@latest my-app --template blank-typescript
-cd my-app
-```
-
-**2. Install Headwind.**
-
-```bash
-npm install react-native-headwind
-npx expo install babel-preset-expo
-```
-
-**Quick setup.** This does the config steps below for you. It never overwrites a file you changed; it prints what to add instead.
-
-```bash
-npx react-native-headwind init
-```
-
-Then go to step 5, or do it by hand:
-
-**3. Create `babel.config.js`** in the main folder of your app, next to `package.json`. If you already have one, just add the `plugins` line.
-
-```js
-module.exports = (api) => {
-  api.cache(true);
-  return {
-    presets: ['babel-preset-expo'],
-    plugins: ['react-native-headwind/babel'],
-  };
-};
-```
-
-**4. Create `metro.config.js`** in the same folder.
-
-```js
-const { getDefaultConfig } = require('expo/metro-config');
-const { withHeadwind } = require('react-native-headwind/metro');
-
-module.exports = withHeadwind(getDefaultConfig(__dirname));
-```
-
-**5. Turn on dark mode** (optional). In `app.json`, inside `"expo"`, set:
-
-```json
-"userInterfaceStyle": "automatic"
-```
-
-**6. Ignore the generated file.** Add this line to `.gitignore`:
-
-```
-headwind.generated.js
-```
-
-**7. Start the app** and scan the QR code with Expo Go.
-
-```bash
-npx expo start --clear
-```
-
-Now [try your first component](#how-to-use-it). Using TypeScript? Do the [TypeScript step](#typescript) too.
-
-## Install with plain React Native
-
-**1. Create an app.** Skip this if you already have one.
-
-```bash
-npx @react-native-community/cli@latest init MyApp
-cd MyApp
-```
-
-**2. Install Headwind.** There are no pods to install and nothing to link.
-
-```bash
-npm install react-native-headwind
-```
-
-**Quick setup.** This does the config steps below for you. It never overwrites a file you changed; it prints what to add instead.
-
-```bash
-npx react-native-headwind init
-```
-
-Then go to step 6, or do it by hand:
-
-**3. Add the plugin to `babel.config.js`.**
-
-```js
-module.exports = {
-  presets: ['module:@react-native/babel-preset'],
-  plugins: ['react-native-headwind/babel'],
-};
-```
-
-**4. Wrap your config in `metro.config.js`.**
-
-```js
-const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
-const { withHeadwind } = require('react-native-headwind/metro');
-
-const config = {};
-
-module.exports = withHeadwind(mergeConfig(getDefaultConfig(__dirname), config));
-```
-
-**5. Ignore the generated file.** Add `headwind.generated.js` to `.gitignore`.
-
-**6. Start the app.** Clear the cache the first time.
-
-```bash
-npx react-native start --reset-cache
-```
-
-Then, in a second terminal, run one of these:
-
-```bash
-npx react-native run-ios
-npx react-native run-android
-```
-
-## TypeScript
-
-Put this on the first line of `App.tsx`, or in any `.ts` file in your project:
-
-```ts
-/// <reference types="react-native-headwind" />
-```
-
-Your editor will now accept `className`. It accepts it on every component, including ones Headwind doesn't style. When a component from a library may ignore `className`, Metro prints a warning.
 
 ## How to use it
 
@@ -598,7 +463,7 @@ In development, a class Headwind doesn't know prints `[headwind] no style for ".
 | `pt-safe` does nothing, or `Unable to resolve "react-native-safe-area-context"` | Do the [safe area step](#screen-sizes-and-safe-areas) |
 | An animation class does nothing | Check that [Reanimated 4](#animations) is installed, then restart Metro |
 | `Unable to resolve "react-native-reanimated"` | Do the [animation install step](#animations) |
-| TypeScript says `className` does not exist | Do the [TypeScript step](#typescript) |
+| TypeScript says `className` does not exist | Do the [TypeScript step](installation.md#typescript) |
 | `dynamic className must be inside a component` | Classes with `dark:`, `active:` or a screen size must be used inside a component function |
 | A class in a brand-new top-level folder is ignored | Restart the dev server |
 
