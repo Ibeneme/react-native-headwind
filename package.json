@@ -1,0 +1,15 @@
+{
+  "name": "react-native-headwind",
+  "version": "0.1.0",
+  "description": "Small, fast Tailwind v4 classes for React Native and Expo Go",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/Ibeneme/react-native-headwind.git" },
+  "keywords": ["react-native", "expo", "expo-go", "tailwind"],
+  "exports": { ".": { "types": "./types.d.ts" }, "./babel": "./src/babel.js", "./metro": "./src/metro.js", "./runtime": "./src/runtime.js" },
+  "files": ["src", "types.d.ts"],
+  "types": "types.d.ts",
+  "scripts": { "test": "node --test" },
+  "dependencies": { "culori": "^4.0.2", "postcss": "^8.5.0", "tailwindcss": "^4.3.0" },
+  "peerDependencies": { "react": ">=18", "react-native": ">=0.76" },
+  "devDependencies": { "@babel/core": "^7.28.0" }
+}
