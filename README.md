@@ -1,5 +1,9 @@
 # Headwind
 
+[![npm version](https://img.shields.io/npm/v/react-native-headwind)](https://www.npmjs.com/package/react-native-headwind)
+[![tests](https://github.com/Ibeneme/react-native-headwind/actions/workflows/test.yml/badge.svg)](https://github.com/Ibeneme/react-native-headwind/actions/workflows/test.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 **Style your phone app with short, simple words.**
 
 You write this:
@@ -281,6 +285,7 @@ You need React Native 0.76 or newer (Expo SDK 52 or newer) and Node 20 or newer.
 - [Full guide](docs/guide.md): every class, themes, animations, grid and limits
 - [Example screens](example) you can copy from
 - [How fast it is](docs/guide.md#speed) next to NativeWind and Uniwind
+- [What changed in each version](CHANGELOG.md)
 - [Help improve Headwind](CONTRIBUTING.md)
 
 Headwind is new, so you may find mistakes. Please [report them](https://github.com/Ibeneme/react-native-headwind/issues).

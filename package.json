@@ -1,8 +1,13 @@
 {
   "name": "react-native-headwind",
-  "version": "0.3.0",
-  "description": "Small, fast Tailwind v4 classes for React Native and Expo Go",
+  "version": "0.3.1",
+  "description": "Tailwind CSS v4 classes for React Native and Expo Go, with dark mode, themes and ready-made animations. No native code.",
   "license": "MIT",
+  "author": "Ibeneme (https://github.com/Ibeneme)",
+  "homepage": "https://github.com/Ibeneme/react-native-headwind#readme",
+  "bugs": {
+    "url": "https://github.com/Ibeneme/react-native-headwind/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Ibeneme/react-native-headwind.git"
@@ -12,7 +17,18 @@
     "expo",
     "expo-go",
     "tailwind",
-    "animation"
+    "tailwindcss",
+    "tailwind-css",
+    "classname",
+    "styling",
+    "dark-mode",
+    "theme",
+    "animation",
+    "reanimated",
+    "ios",
+    "android",
+    "metro",
+    "babel-plugin"
   ],
   "exports": {
     ".": {
