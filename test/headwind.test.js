@@ -87,3 +87,9 @@ test('transforms contentContainerClassName, Animated, aliases and SafeAreaView',
   for (const c of ['p-1', 'p-2', 'p-4', 'p-5']) assert.match(out, new RegExp(`_s\\d*\\("${c}"\\)`));
   assert.deepStrictEqual(out.match(/\w*[cC]lassName="[^"]*"/g), ['className="keep"']);
 });
+
+test('writes shadow colors in a format Reanimated accepts', async () => {
+  const { boxShadow } = await resolve('shadow-lg');
+  assert.strictEqual(boxShadow, '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1)');
+  assert.deepStrictEqual(await resolve('shadow-none'), { boxShadow: 'none' });
+});

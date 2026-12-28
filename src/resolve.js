@@ -4,16 +4,22 @@ const level = (width) => (width >= 1536 ? 5 : width >= 1280 ? 4 : width >= 1024 
 
 const TRANSFORMS = ['translateX', 'translateY', 'rotate', 'rotateX', 'rotateY', 'skewX', 'skewY', 'scaleX', 'scaleY'];
 
-function createResolver(table) {
+// Classes that need Reanimated. Shared with the Babel plugin.
+const MOTION = /(^|[\s:])(animate-|transition(?![^\s-])|press(-lift|-zoom)?(?!\S))/;
+
+// extra and finish are only passed by animated.js.
+function createResolver(table, extra, finish) {
   const caches = new Map(); // context number -> Map(className -> style)
 
   function build(className, env) {
     const matches = [];
     for (const token of className.split(/\s+/)) {
       const parts = token.split(SPLIT);
-      const entry = table[parts.pop()];
+      const name = parts.pop();
+      const more = extra?.(name, env);
+      const entry = more ? [1e9, more] : table[name];
       if (!entry) {
-        if (token && typeof __DEV__ !== 'undefined' && __DEV__) console.warn(`[headwind] no style for "${token}"`);
+        if (token && typeof __DEV__ !== 'undefined' && __DEV__) console.warn(`[headwind] no style for "${token}"${MOTION.test(token) ? '. Add the "animated" prop to this element' : ''}`);
         continue;
       }
       let weight = 0;
@@ -46,12 +52,12 @@ function createResolver(table) {
       delete style[`__${name}`];
     }
     if (transform.length) style.transform = transform;
-    return Object.freeze(style);
+    return finish ? finish(style, env) : Object.freeze(style);
   }
 
   // Pick the cache once per render, then each lookup is a single Map.get.
   return function forEnv(env) {
-    const id = level(env.width) * 8 + (env.os === 'ios' ? 4 : 0) + (env.dark ? 2 : 0) + (env.pressed ? 1 : 0);
+    const id = level(env.width) * 8 + (env.os === 'ios' ? 4 : 0) + (env.dark ? 2 : 0) + (env.pressed ? 1 : 0) + (env.reduced ? 64 : 0);
     let cache = caches.get(id);
     if (!cache) caches.set(id, (cache = new Map()));
     return (className) => {
@@ -61,4 +67,4 @@ function createResolver(table) {
     };
   };
 }
-module.exports = { createResolver, level };
+module.exports = { createResolver, level, MOTION };

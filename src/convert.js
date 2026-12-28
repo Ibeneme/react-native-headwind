@@ -117,7 +117,8 @@ function convertDecl(prop, raw, style) {
   const key = RENAME[prop] ?? camel(prop);
   if (prop === 'box-shadow') {
     const parts = v.split(/,(?![^(]*\))/).map((s) => s.trim()).filter((s) => s && s !== '0 0 #0000');
-    style.boxShadow = parts.join(', ') || 'none';
+    // Reanimated rejects "rgb(0 0 0 / 0.1)", so write colors as rgba(0, 0, 0, 0.1).
+    style.boxShadow = parts.join(', ').replace(/[a-z-]+\((?:[^()]|\([^()]*\))*\)/g, (c) => color(c) ?? c) || 'none';
   } else if (/color/.test(prop)) {
     const c = color(v);
     if (c === null) return false;

@@ -12,11 +12,12 @@ Use Tailwind v4 classes in React Native. Works in **Expo Go** and in **plain Rea
 - [Install with plain React Native](#install-with-plain-react-native)
 - [TypeScript](#typescript)
 - [How to use it](#how-to-use-it)
+- [Animations](#animations)
 - [What works and what doesn't](#what-works-and-what-doesnt)
 - [Something isn't working](#something-isnt-working)
 - [How it works](#how-it-works)
 
-> Early release (0.1.0). Needs React Native 0.76 or newer (Expo SDK 52 or newer) and Node 20 or newer.
+> Early release. Needs React Native 0.76 or newer (Expo SDK 52 or newer) and Node 20 or newer.
 
 ## Install with Expo / Expo Go
 
@@ -196,6 +197,141 @@ export default function App() {
 
 Then use `bg-brand`, `text-brand/50` or `font-display`. Load the font in your app first, for example with `expo-font`.
 
+## Animations
+
+```tsx
+<View className="animate-fade-up delay-200" />
+<Pressable className="press rounded-full bg-blue-500 px-6 py-3" />
+```
+
+Animations are optional and run on [Reanimated 4](https://docs.swmansion.com/react-native-reanimated/). If your app uses no animation classes, you don't need it.
+
+**Expo / Expo Go**
+
+```bash
+npx expo install react-native-reanimated react-native-worklets
+```
+
+**Plain React Native**
+
+```bash
+npm install react-native-reanimated react-native-worklets
+```
+
+Then add `'react-native-worklets/plugin'` as the **last** plugin in `babel.config.js`, run `npx pod-install`, and rebuild the app. Reanimated 4 needs React Native's New Architecture. Expo does all of this for you.
+
+Restart with a cleared cache after installing.
+
+### Main classes
+
+| Class | What it does | Time |
+| --- | --- | --- |
+| `animate-enter` | Fades in, rises a little and settles. The best default | 450ms |
+| `animate-sheet-up` | Bottom sheet slides up by its own height | 420ms |
+| `animate-modal-in` | Dialog fades and scales in | 280ms |
+| `animate-toast-in` | Small message drops in from the top | 350ms |
+| `animate-shimmer` | Soft light crosses a loading placeholder (`View` or `Pressable`) | 1400ms, loops |
+| `press` | Shrinks and dims slightly while held (`Pressable`) | 120ms |
+| `press-lift` | Rises with a deeper shadow while held (`Pressable`) | 140ms |
+
+### Feed and card classes
+
+| Class | What it does | Time |
+| --- | --- | --- |
+| `animate-card-cascade` | Card rises, fades and scales in. Add a delay per card | 550ms |
+| `press-zoom` | Photo card shrinks while held, then releases softly (`Pressable`) | 120ms |
+| `animate-like-burst` | Icon pops with a ring behind it (`View` or `Pressable` around the icon) | 480ms |
+| `animate-save-pop` | Button squashes, then springs back | 420ms |
+| `animate-tab-pill` | Slides when its `transform`, `left` or `width` changes | 320ms |
+| `animate-dot-stretch` | Page dot stretches when its width changes, for example `w-2` to `w-6` | 260ms |
+| `animate-fab-item` | Floating menu button rises in. Add a delay per button | 320ms |
+| `animate-glow` | Shadow pulses in the element's own background color | 2400ms, loops |
+
+### More presets
+
+| Group | Classes |
+| --- | --- |
+| Entrances, 500ms, play once | `animate-fade-in` `animate-fade-up` `animate-fade-down` `animate-slide-in-left` `animate-slide-in-right` `animate-zoom-in` `animate-pop` `animate-flip-in` `animate-blur-rise` (no real blur) |
+| Attention, play once | `animate-shake` `animate-wiggle` `animate-tada` `animate-jelly` |
+| Loops | `animate-spin` `animate-pulse` `animate-bounce` `animate-float` `animate-heartbeat` `animate-ping` |
+| Off | `animate-none` |
+
+### Change the timing
+
+These win over a preset in whatever order you write them.
+
+| Class | Example |
+| --- | --- |
+| `duration-*` | `duration-300` `duration-[1.5s]` |
+| `delay-*` | `delay-200` `delay-[50ms]` |
+| `ease-*` | `ease-linear` `ease-in` `ease-out` `ease-in-out` |
+| `repeat-*` | `repeat-1` `repeat-3` `repeat-infinite` |
+
+### Animate changes
+
+A transition class animates a style when it changes, instead of jumping.
+
+| Class | Animates |
+| --- | --- |
+| `transition` | colors, opacity, shadow and transform |
+| `transition-colors` `transition-opacity` `transition-shadow` `transition-transform` | only that |
+| `transition-all` `transition-none` | everything, or nothing |
+
+```tsx
+<Pressable className="transition active:scale-95 active:bg-blue-700" />
+<View className={`transition-transform duration-300 ${open ? 'rotate-45' : 'rotate-0'}`} />
+```
+
+### Recipes
+
+**Staggered list.** Each row waits 60ms longer, and rows after the eighth don't wait any longer.
+
+```tsx
+{items.map((item, index) => (
+  <View key={item.id} className="animate-enter" style={{ animationDelay: Math.min(index, 7) * 60 }} />
+))}
+```
+
+**Loading placeholder**
+
+```tsx
+<View className="animate-shimmer h-24 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+```
+
+**Like button.** The burst plays each time the class is added.
+
+```tsx
+<Pressable className={liked ? 'animate-like-burst' : ''} onPress={() => setLiked(!liked)}>
+  <Text className="text-2xl text-rose-500">♥</Text>
+</Pressable>
+```
+
+**Sliding tab pill.** Put it before the tabs so it sits behind them.
+
+```tsx
+<View className="animate-tab-pill absolute h-10 rounded-full bg-black"
+  style={{ width: tabWidth, transform: [{ translateX: active * tabWidth }] }} />
+```
+
+**Play an entrance again.** Change the element's `key`.
+
+There are two full screens to copy from: [AnimationsDemo.js](example/AnimationsDemo.js) and [FeedDemo.js](example/FeedDemo.js).
+
+### When `className` comes from somewhere else
+
+Headwind finds animation classes in text, ternaries, template strings, function calls such as `cn('animate-pop')`, and constants in the same file. It can't see into props or other files. Add `animated` there:
+
+```tsx
+const Card = ({ className }) => <View animated className={className} />;
+```
+
+### Good to know
+
+- **Reduce motion:** when the phone has it on, animations and transitions are skipped, loops don't run, and `press` only dims.
+- One element plays one `animate-*` class at a time. The last one wins.
+- While it plays, an animation that moves an element replaces its own `rotate-*`, `scale-*` or `translate-*`. Put those on a parent.
+- React Native's own `Animated.View` can't play these. Use a plain `View`.
+
 ## What works and what doesn't
 
 **Components**
@@ -226,7 +362,7 @@ On your own components, `className` is passed through as a normal prop.
 | `w-screen`, `h-screen` | `w-full`, `h-full` or `flex-1` |
 | `truncate` | `numberOfLines={1}` on `Text` |
 | `hover:` | `active:` on `Pressable` |
-| gradients, animations, `grid`, `group-*`, `divide-*`, colored shadows | a dedicated library, or `style` |
+| gradients, `grid`, `group-*`, `divide-*`, colored shadows | a dedicated library, or `style` |
 
 In development, a class Headwind doesn't know prints `[headwind] no style for "..."` in the console.
 
@@ -238,6 +374,8 @@ In development, a class Headwind doesn't know prints `[headwind] no style for ".
 | `Cannot find module 'babel-preset-expo'` | Run `npx expo install babel-preset-expo` |
 | `Unable to resolve "headwind-styles"` | `metro.config.js` is missing `withHeadwind(...)` |
 | `dark:` does nothing in Expo | Set `"userInterfaceStyle": "automatic"` in `app.json` |
+| An animation class does nothing | Add the [`animated` prop](#when-classname-comes-from-somewhere-else), and check that Reanimated is installed |
+| `Unable to resolve "react-native-reanimated"` | Do the [animation install step](#animations) |
 | TypeScript says `className` does not exist | Do the [TypeScript step](#typescript) |
 | `dynamic className must be inside a component` | Classes with `dark:`, `active:` or a screen size must be used inside a component function |
 | A class in a brand-new top-level folder is ignored | Restart the dev server |

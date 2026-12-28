@@ -1,6 +1,6 @@
 {
   "name": "react-native-headwind",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Small, fast Tailwind v4 classes for React Native and Expo Go",
   "license": "MIT",
   "repository": {
@@ -11,7 +11,8 @@
     "react-native",
     "expo",
     "expo-go",
-    "tailwind"
+    "tailwind",
+    "animation"
   ],
   "exports": {
     ".": {
@@ -19,7 +20,8 @@
     },
     "./babel": "./src/babel.js",
     "./metro": "./src/metro.js",
-    "./runtime": "./src/runtime.js"
+    "./runtime": "./src/runtime.js",
+    "./animated": "./src/animated.js"
   },
   "files": [
     "src",
@@ -36,9 +38,19 @@
   },
   "peerDependencies": {
     "react": ">=18",
-    "react-native": ">=0.76"
+    "react-native": ">=0.76",
+    "react-native-reanimated": ">=4.0.0",
+    "react-native-worklets": "*"
   },
   "devDependencies": {
     "@babel/core": "^7.28.0"
+  },
+  "peerDependenciesMeta": {
+    "react-native-reanimated": {
+      "optional": true
+    },
+    "react-native-worklets": {
+      "optional": true
+    }
   }
 }
