@@ -30,7 +30,7 @@ cd my-app
 **2. Install Headwind.**
 
 ```bash
-npm install github:Ibeneme/react-native-headwind
+npm install react-native-headwind
 npx expo install babel-preset-expo
 ```
 
@@ -87,7 +87,7 @@ cd MyApp
 **2. Install Headwind.** There are no pods to install and nothing to link.
 
 ```bash
-npm install github:Ibeneme/react-native-headwind
+npm install react-native-headwind
 ```
 
 **3. Add the plugin to `babel.config.js`.**
