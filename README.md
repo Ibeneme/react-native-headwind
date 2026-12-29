@@ -291,6 +291,10 @@ You need React Native 0.76 or newer (Expo SDK 52 or newer) and Node 20 or newer.
 
 Headwind is new, so you may find mistakes. Please [report them](https://github.com/Ibeneme/react-native-headwind/issues).
 
+## Made by
+
+[Ibeneme](https://github.com/Ibeneme) at [Boring Thinkers](https://www.boringthinkers.com), a software engineering studio.
+
 ## License
 
 [MIT](LICENSE): free to use, also in apps you sell.
