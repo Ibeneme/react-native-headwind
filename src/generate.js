@@ -3,6 +3,7 @@ const path = require('path');
 const { compile } = require('tailwindcss');
 const postcss = require('postcss');
 const { cssToStyles, toNumber } = require('./convert');
+const { splitToken } = require('./resolve');
 
 const SOURCE = /\.(jsx?|tsx?)$/;
 const OUTPUT = 'headwind.generated.js';
@@ -21,9 +22,9 @@ function walk(dir, files = []) {
 // Split the whole file into tokens; Tailwind ignores the ones that are not classes.
 // "dark:ios:p-4" -> "p-4"
 function candidates(code) {
-  const found = new Set(code.match(/content-\[(['"])[^\s]*?\1\]/g));
+  const found = new Set(code.match(/content-\[(['"])[^\s]{0,1000}?\1\]/g));
   for (const token of code.split(/[\s"'`{}<>;=]+/)) {
-    const base = token.split(/:(?![^[]*\])/).pop();
+    const base = splitToken(token).pop();
     if (base) found.add(base);
   }
   return found;

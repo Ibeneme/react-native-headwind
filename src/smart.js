@@ -4,7 +4,7 @@ import {
 } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import table from 'headwind-styles';
-import { SMART, createResolver, takeParts } from './resolve';
+import { MAX_CACHED, SMART, createResolver, takeParts } from './resolve';
 import { useEnv } from './runtime';
 
 const NONE = {};
@@ -75,6 +75,7 @@ function split(classes) {
     for (const [, kind, name = ''] of found.own.matchAll(NAMES)) found.names[kind] = name;
     found.hovers = /hover:/.test(classes) || 'group' in found.names || 'peer' in found.names;
     found.plain = !SMART.test(classes) && !classes.includes('active:');
+    if (splits.size >= MAX_CACHED) splits.clear();
     splits.set(classes, found);
   }
   return found;

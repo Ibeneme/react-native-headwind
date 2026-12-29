@@ -1,5 +1,19 @@
 const BREAKPOINTS = { sm: 640, md: 768, lg: 1024, xl: 1280, '2xl': 1536 };
-const SPLIT = /:(?![^[]*\])/;
+// Splits "dark:ios:p-4" at every ":" outside [brackets]. One pass, because a regex gets very slow on long text.
+function splitToken(token) {
+  const parts = [];
+  let end = token.length, inside = false;
+  for (let i = end - 1; i >= 0; i--) {
+    if (token[i] === ']') inside = true;
+    else if (token[i] === '[') inside = false;
+    else if (token[i] === ':' && !inside) { parts.push(token.slice(i + 1, end)); end = i; }
+  }
+  parts.push(token.slice(0, end));
+  return parts.reverse();
+}
+// A class named "constructor" must not find what every object inherits.
+const get = (object, key) => (object && Object.prototype.hasOwnProperty.call(object, key) ? object[key] : undefined);
+const MAX_CACHED = 5000; // class names can come from data, so the caches must not grow forever
 const TRANSFORMS = ['translateX', 'translateY', 'rotate', 'rotateX', 'rotateY', 'skewX', 'skewY', 'scaleX', 'scaleY'];
 
 // Shared with the Babel plugin. MOTION needs Reanimated; SMART needs state or props from the component.
@@ -19,7 +33,7 @@ const SAFE = /-safe(?!\S)/; // needs react-native-safe-area-context
 const FIXED = new Set(['ios', 'android', 'web', 'native']); // prefixes that never change while the app runs
 const SCREEN = /-(screen|[dsl]v[wh]|\[-?[\d.]+[dsl]?v[wh]\])$/;
 const canChange = (text) => text.split(/\s+/).some((token) => {
-  const parts = token.split(SPLIT);
+  const parts = splitToken(token);
   return SCREEN.test(parts.pop()) || parts.some((prefix) => !FIXED.has(prefix));
 });
 
@@ -84,8 +98,8 @@ function createResolver(table, extra, finish) {
   // active, disabled, then screen sizes.
   function prefix(name, env) {
     if (!env.smart && STATE.test(name)) { warn(`"${name}:" needs the "smart" prop on this element`); return 0; }
-    if (name in breakpoints) return env.width >= breakpoints[name] && 1 + breakpoints[name] / 10000;
-    if (name.startsWith('max-') && name.slice(4) in breakpoints) {
+    if (get(breakpoints, name)) return env.width >= breakpoints[name] && 1 + breakpoints[name] / 10000;
+    if (name.startsWith('max-') && get(breakpoints, name.slice(4))) {
       const width = breakpoints[name.slice(4)];
       return env.width < width && 1 + (1 - width / 10000) / 10; // smaller limits win
     }
@@ -127,11 +141,11 @@ function createResolver(table, extra, finish) {
     const matches = [];
     for (const token of className.split(/\s+/)) {
       if (!token) continue;
-      const parts = token.split(SPLIT);
+      const parts = splitToken(token);
       const name = parts.pop();
       if (/^(group|peer|@container)(\/|$)/.test(name)) continue; // smart.js reads these
       const more = extra?.(name, env);
-      const entry = more ? [1e9, more] : env.own?.[name] ?? themes[env.theme]?.[name] ?? (name === '$' ? undefined : table[name]);
+      const entry = more ? [1e9, more] : get(env.own, name) ?? get(get(themes, env.theme), name) ?? (name === '$' ? undefined : get(table, name));
       if (!entry) {
         warn(`no style for "${token}"${MOTION.test(token) ? '. Add the "animated" prop to this element'
           : SMART.test(token) ? '. Add the "smart" prop to this element' : ''}`);
@@ -189,6 +203,7 @@ function createResolver(table, extra, finish) {
       const found = key && exactStyles.get(key);
       if (found) return found;
       const [style, exact] = build(className, env);
+      if (cache.size >= MAX_CACHED) cache.clear();
       cache.set(className, exact ? LIVE : style);
       if (exactStyles.size > 500) exactStyles.clear(); // sizes change constantly while a window is dragged
       if (key) exactStyles.set(key, style);
@@ -196,4 +211,4 @@ function createResolver(table, extra, finish) {
     };
   };
 }
-module.exports = { createResolver, level, widthsOf, canChange, takeParts, MOTION, SMART, SAFE, FAMILY };
+module.exports = { createResolver, splitToken, MAX_CACHED, level, widthsOf, canChange, takeParts, MOTION, SMART, SAFE, FAMILY };

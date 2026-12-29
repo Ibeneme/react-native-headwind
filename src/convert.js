@@ -16,6 +16,7 @@ const RENAME = {
 };
 // One CSS property that React Native needs as several.
 const EXPAND = {
+  __proto__: null,
   inset: ['top', 'right', 'bottom', 'left'], 'inset-inline': ['left', 'right'], 'inset-block': ['top', 'bottom'],
   'border-inline-width': ['border-left-width', 'border-right-width'],
   'border-block-width': ['border-top-width', 'border-bottom-width'],
@@ -91,14 +92,40 @@ function convertTransform(prop, value, style) {
   else return false;
 }
 
+// Works out "(4 * 4) - 1" without running it as code. NaN when it is not a sum.
+function calculate(expr) {
+  const tokens = expr.match(/\d+\.?\d*|\.\d+|[+\-*/()]/g) ?? [];
+  let i = 0;
+  const factor = () => {
+    const token = tokens[i++];
+    if (token === '-') return -factor();
+    if (token === '+') return factor();
+    if (token !== '(') return Number(token);
+    const n = sum();
+    return tokens[i++] === ')' ? n : NaN;
+  };
+  const product = () => {
+    let n = factor();
+    while (tokens[i] === '*' || tokens[i] === '/') n = tokens[i++] === '*' ? n * factor() : n / factor();
+    return n;
+  };
+  const sum = () => {
+    let n = product();
+    while (tokens[i] === '+' || tokens[i] === '-') n = tokens[i++] === '+' ? n + product() : n - product();
+    return n;
+  };
+  const result = sum();
+  return i === tokens.length ? result : NaN;
+}
+
 // Turns "calc(0.25rem * 4)" into 16. rem = 16.
 function toNumber(value) {
   const expr = value.replace(/infinity/g, '9999').replace(/calc/g, '')
     .replace(/(-?[\d.]+)rem/g, (_, n) => String(n * 16))
     .replace(/(-?[\d.]+)px/g, '$1');
   if (!/^[\d\s.+\-*/()]+$/.test(expr)) return null;
-  try { const n = Function(`return (${expr})`)(); return Number.isFinite(n) ? Math.round(n * 1000) / 1000 : null; }
-  catch { return null; }
+  const n = calculate(expr);
+  return Number.isFinite(n) ? Math.round(n * 1000) / 1000 : null;
 }
 
 function color(value) {
@@ -118,7 +145,7 @@ function toLive(value) {
   return safe ? { safe: safe[2], ...(safe[3] && { negative: true }) } : null;
 }
 
-const ORIGIN = { left: 0, top: 0, center: '50%', right: '100%', bottom: '100%' };
+const ORIGIN = { __proto__: null, left: 0, top: 0, center: '50%', right: '100%', bottom: '100%' };
 function toOrigin(value) {
   const parts = value.split(' ');
   if (parts.length === 1) parts.push('center');
@@ -268,13 +295,14 @@ function cssToStyles(css, themeVars) {
   root.walkRules((rule) => {
     if (/:root|:host/.test(rule.selector)) rule.walkDecls((d) => { theme[d.prop] = d.value; });
   });
-  const themes = {};
+  // Names come from the CSS, so "__proto__" or "constructor" must be ordinary keys.
+  const themes = Object.create(null);
   root.walkRules(/^\.theme-/, (rule) => {
     const vars = (themes[rule.selector.slice(7)] ??= {});
     rule.walkDecls(/^--/, (d) => { vars[d.prop] = d.value; });
   });
   Object.assign(theme, themeVars);
-  const keyframes = {};
+  const keyframes = Object.create(null);
   root.walkAtRules('keyframes', (at) => {
     keyframes[at.params] = at.nodes.filter((n) => n.type === 'rule').map((r) => [
       r.selector.replace(/\bfrom\b/, '0%').replace(/\bto\b/, '100%').replace(/\s/g, ''),
